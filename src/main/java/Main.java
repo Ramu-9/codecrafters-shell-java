@@ -6,8 +6,6 @@ import java.util.Scanner;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    
-    // Track our supported shell builtins
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd");
 
     public static void main(String[] args) {
@@ -79,7 +77,7 @@ public class Main {
                 String commandPath = getPath(command);
                 if (commandPath != null) {
                     try {
-                        // DON'T replace tokens.set(0, commandPath) - keep original command name
+                        tokens.set(0, commandPath);
                         ProcessBuilder pb = new ProcessBuilder(tokens);
                         pb.directory(new File(currentWorkingDirectory));
                         pb.inheritIO();
@@ -125,8 +123,26 @@ public class Main {
             if (isEscaped) {
                 currentToken.append(c);
                 isEscaped = false;
-            } else if (c == '\\' && !inSingleQuotes) {
-                isEscaped = true;
+            } else if (c == '\\') {
+                if (inSingleQuotes) {
+                    // Inside single quotes, backslash is always a literal
+                    currentToken.append(c);
+                } else if (inDoubleQuotes) {
+                    // Inside double quotes, ONLY escape if followed by ", \, $, or `
+                    if (i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+                        if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                            isEscaped = true; // Trigger escape for the next character
+                        } else {
+                            currentToken.append(c); // Treat backslash as a literal character
+                        }
+                    } else {
+                        currentToken.append(c);
+                    }
+                } else {
+                    // Outside of any quotes, backslash always escapes the next character
+                    isEscaped = true;
+                }
             } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
             } else if (c == '\"' && !inSingleQuotes) {
