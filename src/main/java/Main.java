@@ -1,56 +1,13 @@
-import java.io.File;
-import java.util.Scanner;
+private static File findExecutable(String cmd) {
+    String pathEnv = System.getenv("PATH");
 
-public class Main {
-    public static void main(String[] args) throws Exception {
-        Scanner sc = new Scanner(System.in);
+    for (String path : pathEnv.split(File.pathSeparator)) {
+        File file = new File(path, cmd);
 
-        while (true) {
-            System.out.print("$ ");
-            String command = sc.nextLine();
-
-            if (command.equals("exit")) {
-                break;
-            }
-
-            if (command.startsWith("echo ")) {
-                System.out.println(command.substring(5));
-                continue;
-            }
-
-            if (command.startsWith("type ")) {
-                String cmd = command.substring(5);
-
-                // Builtins
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
-                    System.out.println(cmd + " is a shell builtin");
-                    continue;
-                }
-
-                // Search PATH
-                String pathEnv = System.getenv("PATH");
-                String[] paths = pathEnv.split(File.pathSeparator);
-
-                boolean found = false;
-
-                for (String path : paths) {
-                    File file = new File(path, cmd);
-
-                    if (file.exists() && file.canExecute()) {
-                        System.out.println(cmd + " is " + file.getAbsolutePath());
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (!found) {
-                    System.out.println(cmd + ": not found");
-                }
-
-                continue;
-            }
-
-            System.out.println(command + ": command not found");
+        if (file.exists() && file.canExecute()) {
+            return file;
         }
     }
+
+    return null;
 }
