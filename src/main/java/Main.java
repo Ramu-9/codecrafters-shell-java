@@ -21,7 +21,7 @@ public class Main {
             List<String> tokens = parseArguments(input);
             if (tokens.isEmpty()) continue;
             
-            // 1. Detect and Extract Redirection & Append Operators
+            // 1. Detect and Extract Redirection & Append Operators (> , >> , 2> , 2>>)
             String redirectFile = null;
             boolean isRedirect = false;
             boolean isAppend = false;
@@ -89,7 +89,6 @@ public class Main {
                     if (outFile.getParentFile() != null) {
                         outFile.getParentFile().mkdirs();
                     }
-                    // Passing 'isAppend' handles both > (false) and >> (true)
                     fosOut = new FileOutputStream(outFile, isAppend);
                     outStream = new PrintStream(fosOut);
                 } catch (Exception e) {
@@ -246,7 +245,7 @@ public class Main {
                     }
                 }
             } finally {
-                // Clean up open file descriptors cleanly
+                // Flush and cleanly release stream handles
                 if (fosOut != null) {
                     outStream.close();
                     try { fosOut.close(); } catch (Exception ignored) {}
@@ -282,6 +281,7 @@ public class Main {
         boolean isEscaped = false;
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
+        boolean tokenStarted = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
@@ -289,6 +289,7 @@ public class Main {
             if (isEscaped) {
                 currentToken.append(c);
                 isEscaped = false;
+                tokenStarted = true;
             } else if (c == '\\' && !inSingleQuotes) {
                 if (inDoubleQuotes) {
                     if (i + 1 < input.length()) {
@@ -297,28 +298,34 @@ public class Main {
                             isEscaped = true;
                         } else {
                             currentToken.append(c);
+                            tokenStarted = true;
                         }
                     } else {
                         currentToken.append(c);
+                        tokenStarted = true;
                     }
                 } else {
                     isEscaped = true;
                 }
             } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
+                tokenStarted = true;
             } else if (c == '\"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
+                tokenStarted = true;
             } else if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
-                if (currentToken.length() > 0) {
+                if (tokenStarted) {
                     args.add(currentToken.toString());
                     currentToken.setLength(0);
+                    tokenStarted = false;
                 }
             } else {
                 currentToken.append(c);
+                tokenStarted = true;
             }
         }
 
-        if (currentToken.length() > 0) {
+        if (tokenStarted) {
             args.add(currentToken.toString());
         }
 
