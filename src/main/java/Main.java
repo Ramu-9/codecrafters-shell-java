@@ -31,21 +31,31 @@ public class Main {
 
             String command = sc.nextLine();
 
+            // exit
             if (command.equals("exit")) {
                 break;
             }
 
+            // pwd
+            if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+                continue;
+            }
+
+            // echo
             if (command.startsWith("echo ")) {
                 System.out.println(command.substring(5));
                 continue;
             }
 
+            // type
             if (command.startsWith("type ")) {
                 String cmd = command.substring(5);
 
                 if (cmd.equals("echo")
                         || cmd.equals("exit")
-                        || cmd.equals("type")) {
+                        || cmd.equals("type")
+                        || cmd.equals("pwd")) {
 
                     System.out.println(cmd + " is a shell builtin");
                 } else {
@@ -61,6 +71,7 @@ public class Main {
                 continue;
             }
 
+            // external commands
             String[] parts = command.split(" ");
 
             File executable = findExecutable(parts[0]);
