@@ -1,3 +1,4 @@
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -12,13 +13,17 @@ public class Main {
             if (input.isEmpty()) continue;
             
             List<String> tokens = parseArguments(input);
-            
             if (tokens.isEmpty()) continue;
             
             String command = tokens.get(0);
             
-            // Handle the echo command properly
-            if (command.equals("echo")) {
+            // 1. Handle Builtins
+            if (command.equals("exit")) {
+                if (tokens.size() > 1 && tokens.get(1).equals("0")) {
+                    System.exit(0);
+                }
+                System.exit(0); 
+            } else if (command.equals("echo")) {
                 StringBuilder output = new StringBuilder();
                 for (int i = 1; i < tokens.size(); i++) {
                     output.append(tokens.get(i));
@@ -27,19 +32,45 @@ public class Main {
                     }
                 }
                 System.out.println(output.toString());
-            } else if (command.equals("exit")) {
-                // Assuming you have an exit command handling from previous stages
-                if (tokens.size() > 1 && tokens.get(1).equals("0")) {
-                    System.exit(0);
-                }
-                System.exit(0); 
             } else {
-                // Fallback for other commands or handling invalid commands
-                System.out.println(command + ": command not found");
+                // 2. Handle External Commands (like cat, ls, etc.)
+                String commandPath = getPath(command);
+                if (commandPath != null) {
+                    try {
+                        // Replace the command token with its full absolute path
+                        tokens.set(0, commandPath);
+                        ProcessBuilder pb = new ProcessBuilder(tokens);
+                        pb.inheritIO();
+                        Process process = pb.start();
+                        process.waitFor();
+                    } catch (Exception e) {
+                        System.out.println(command + ": command not found");
+                    }
+                } else {
+                    System.out.println(command + ": command not found");
+                }
             }
         }
     }
 
+    // Helper method to look up commands in the system PATH environment variable
+    private static String getPath(String command) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null || pathEnv.isEmpty()) {
+            return null;
+        }
+        
+        String[] directories = pathEnv.split(":");
+        for (String dir : directories) {
+            File file = new File(dir, command);
+            if (file.exists() && file.isFile() && file.canExecute()) {
+                return file.getAbsolutePath();
+            }
+        }
+        return null;
+    }
+
+    // Your working argument parser from the previous step
     public static List<String> parseArguments(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
