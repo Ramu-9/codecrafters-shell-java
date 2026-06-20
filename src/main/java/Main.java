@@ -76,7 +76,7 @@ public class Main {
                     }
 
                     // ==========================================================
-                    // 1. PROGRAMMABLE COMPLETION INTERCEPTION WITH CONTEXT ARGS
+                    // 1. PROGRAMMABLE COMPLETION INTERCEPTION WITH ENV VARIABLES
                     // ==========================================================
                     if (!firstWord.isEmpty() && completionSpecs.containsKey(firstWord)) {
                         try {
@@ -105,8 +105,13 @@ public class Main {
                                 }
                             }
 
-                            // Pass argv[1], argv[2], argv[3] directly to the completer process
                             ProcessBuilder pbCompleter = new ProcessBuilder(completerScript, argv1, argv2, argv3);
+                            
+                            // Inject COMP_LINE and COMP_POINT environment variables safely
+                            Map<String, String> env = pbCompleter.environment();
+                            env.put("COMP_LINE", currentInput);
+                            env.put("COMP_POINT", String.valueOf(currentInput.length()));
+                            
                             Process pCompleter = pbCompleter.start();
                             
                             BufferedReader reader = new BufferedReader(new InputStreamReader(pCompleter.getInputStream()));
@@ -151,158 +156,158 @@ public class Main {
                             for (String builtin : BUILTINS) {
                                 if (builtin.startsWith(currentInput)) {
                                     matches.add(builtin);
-                                }
                             }
-                            
-                            String pathEnv = System.getenv("PATH");
-                            if (pathEnv != null && !pathEnv.isEmpty()) {
-                                String[] directories = pathEnv.split(":");
-                                for (String dirPath : directories) {
-                                    File dir = new File(dirPath);
-                                    if (dir.exists() && dir.isDirectory()) {
-                                        File[] files = dir.listFiles();
-                                        if (files != null) {
-                                            for (File file : files) {
-                                                if (file.isFile() && file.canExecute()) {
-                                                    String name = file.getName();
-                                                    if (name.startsWith(currentInput) && !matches.contains(name)) {
-                                                        matches.add(name);
-                                                    }
+                        }
+                        
+                        String pathEnv = System.getenv("PATH");
+                        if (pathEnv != null && !pathEnv.isEmpty()) {
+                            String[] directories = pathEnv.split(":");
+                            for (String dirPath : directories) {
+                                File dir = new File(dirPath);
+                                if (dir.exists() && dir.isDirectory()) {
+                                    File[] files = dir.listFiles();
+                                    if (files != null) {
+                                        for (File file : files) {
+                                            if (file.isFile() && file.canExecute()) {
+                                                String name = file.getName();
+                                                if (name.startsWith(currentInput) && !matches.contains(name)) {
+                                                    matches.add(name);
                                                 }
                                             }
                                         }
                                     }
                                 }
                             }
-                            
-                            Collections.sort(matches);
-                            
-                            if (matches.isEmpty()) {
-                                System.out.print("\u0007");
-                                System.out.flush();
-                                tabCount = 0;
-                            } else if (matches.size() == 1) {
-                                String completion = matches.get(0).substring(currentInput.length()) + " ";
+                        }
+                        
+                        Collections.sort(matches);
+                        
+                        if (matches.isEmpty()) {
+                            System.out.print("\u0007");
+                            System.out.flush();
+                            tabCount = 0;
+                        } else if (matches.size() == 1) {
+                            String completion = matches.get(0).substring(currentInput.length()) + " ";
+                            inputBuilder.append(completion);
+                            System.out.print(completion);
+                            System.out.flush();
+                            tabCount = 0;
+                        } else {
+                            String lcp = findLongestCommonPrefix(matches);
+                            if (lcp.length() > currentInput.length()) {
+                                String completion = lcp.substring(currentInput.length());
                                 inputBuilder.append(completion);
                                 System.out.print(completion);
                                 System.out.flush();
                                 tabCount = 0;
                             } else {
-                                String lcp = findLongestCommonPrefix(matches);
-                                if (lcp.length() > currentInput.length()) {
-                                    String completion = lcp.substring(currentInput.length());
-                                    inputBuilder.append(completion);
-                                    System.out.print(completion);
+                                if (tabCount == 0) {
+                                    System.out.print("\u0007");
+                                    System.out.flush();
+                                    tabCount = 1;
+                                } else {
+                                    System.out.print("\n");
+                                    for (int i = 0; i < matches.size(); i++) {
+                                        System.out.print(matches.get(i));
+                                        if (i < matches.size() - 1) {
+                                            System.out.print("  ");
+                                        }
+                                    }
+                                    System.out.print("\n$ " + currentInput);
                                     System.out.flush();
                                     tabCount = 0;
-                                } else {
-                                    if (tabCount == 0) {
-                                        System.out.print("\u0007");
-                                        System.out.flush();
-                                        tabCount = 1;
-                                    } else {
-                                        System.out.print("\n");
-                                        for (int i = 0; i < matches.size(); i++) {
-                                            System.out.print(matches.get(i));
-                                            if (i < matches.size() - 1) {
-                                                System.out.print("  ");
-                                            }
-                                        }
-                                        System.out.print("\n$ " + currentInput);
-                                        System.out.flush();
-                                        tabCount = 0;
-                                    }
                                 }
+                            }
+                        }
+                    } else {
+                        // Filename / Path Completion
+                        String fullToken = currentInput.substring(lastSpace + 1);
+                        List<String> matches = new ArrayList<>();
+                        String filePrefix = "";
+                        File targetDir = null;
+
+                        if (fullToken.contains("/")) {
+                            int lastSlash = fullToken.lastIndexOf('/');
+                            String dirPart = fullToken.substring(0, lastSlash + 1);
+                            filePrefix = fullToken.substring(lastSlash + 1);
+                            
+                            targetDir = new File(dirPart);
+                            if (!targetDir.isAbsolute()) {
+                                targetDir = new File(currentWorkingDirectory, dirPart);
                             }
                         } else {
-                            // Filename / Path Completion
-                            String fullToken = currentInput.substring(lastSpace + 1);
-                            List<String> matches = new ArrayList<>();
-                            String filePrefix = "";
-                            File targetDir = null;
-
-                            if (fullToken.contains("/")) {
-                                int lastSlash = fullToken.lastIndexOf('/');
-                                String dirPart = fullToken.substring(0, lastSlash + 1);
-                                filePrefix = fullToken.substring(lastSlash + 1);
-                                
-                                targetDir = new File(dirPart);
-                                if (!targetDir.isAbsolute()) {
-                                    targetDir = new File(currentWorkingDirectory, dirPart);
-                                }
-                            } else {
-                                filePrefix = fullToken;
-                                targetDir = new File(currentWorkingDirectory);
-                            }
-                            
-                            if (targetDir.exists() && targetDir.isDirectory()) {
-                                File[] files = targetDir.listFiles();
-                                if (files != null) {
-                                    for (File file : files) {
-                                        if (file.getName().startsWith(filePrefix)) {
-                                            matches.add(file.getName());
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            Collections.sort(matches);
-                            
-                            if (matches.isEmpty()) {
-                                System.out.print("\u0007");
-                                System.out.flush();
-                                tabCount = 0;
-                            } else if (matches.size() == 1) {
-                                String matchedName = matches.get(0);
-                                File matchedFile = new File(targetDir, matchedName);
-                                String completion = matchedName.substring(filePrefix.length());
-                                
-                                if (matchedFile.isDirectory()) {
-                                    completion += "/";
-                                } else {
-                                    completion += " ";
-                                }
-                                
-                                inputBuilder.append(completion);
-                                System.out.print(completion);
-                                System.out.flush();
-                                tabCount = 0;
-                            } else {
-                                String lcp = findLongestCommonPrefix(matches);
-                                if (lcp.length() > filePrefix.length()) {
-                                    String completion = lcp.substring(filePrefix.length());
-                                    inputBuilder.append(completion);
-                                    System.out.print(completion);
-                                    System.out.flush();
-                                    tabCount = 0; 
-                                } else {
-                                    if (tabCount == 0) {
-                                        System.out.print("\u0007");
-                                        System.out.flush();
-                                        tabCount = 1;
-                                    } else {
-                                        System.out.print("\n");
-                                        for (int i = 0; i < matches.size(); i++) {
-                                            String matchedName = matches.get(i);
-                                            File matchedFile = new File(targetDir, matchedName);
-                                            
-                                            System.out.print(matchedName);
-                                            if (matchedFile.isDirectory()) {
-                                                System.out.print("/");
-                                            }
-                                            
-                                            if (i < matches.size() - 1) {
-                                                System.out.print("  "); 
-                                            }
-                                        }
-                                        System.out.print("\n$ " + currentInput);
-                                        System.out.flush();
-                                        tabCount = 0;
+                            filePrefix = fullToken;
+                            targetDir = new File(currentWorkingDirectory);
+                        }
+                        
+                        if (targetDir.exists() && targetDir.isDirectory()) {
+                            File[] files = targetDir.listFiles();
+                            if (files != null) {
+                                for (File file : files) {
+                                    if (file.getName().startsWith(filePrefix)) {
+                                        matches.add(file.getName());
                                     }
                                 }
                             }
                         }
+                        
+                        Collections.sort(matches);
+                        
+                        if (matches.isEmpty()) {
+                            System.out.print("\u0007");
+                            System.out.flush();
+                            tabCount = 0;
+                        } else if (matches.size() == 1) {
+                            String matchedName = matches.get(0);
+                            File matchedFile = new File(targetDir, matchedName);
+                            String completion = matchedName.substring(filePrefix.length());
+                            
+                            if (matchedFile.isDirectory()) {
+                                completion += "/";
+                            } else {
+                                completion += " ";
+                            }
+                            
+                            inputBuilder.append(completion);
+                            System.out.print(completion);
+                            System.out.flush();
+                            tabCount = 0;
+                        } else {
+                            String lcp = findLongestCommonPrefix(matches);
+                            if (lcp.length() > filePrefix.length()) {
+                                String completion = lcp.substring(filePrefix.length());
+                                inputBuilder.append(completion);
+                                System.out.print(completion);
+                                System.out.flush();
+                                tabCount = 0; 
+                            } else {
+                                if (tabCount == 0) {
+                                    System.out.print("\u0007");
+                                    System.out.flush();
+                                    tabCount = 1;
+                                } else {
+                                    System.out.print("\n");
+                                    for (int i = 0; i < matches.size(); i++) {
+                                        String matchedName = matches.get(i);
+                                        File matchedFile = new File(targetDir, matchedName);
+                                        
+                                        System.out.print(matchedName);
+                                        if (matchedFile.isDirectory()) {
+                                            System.out.print("/");
+                                        }
+                                        
+                                        if (i < matches.size() - 1) {
+                                            System.out.print("  "); 
+                                        }
+                                    }
+                                    System.out.print("\n$ " + currentInput);
+                                    System.out.flush();
+                                    tabCount = 0;
+                                }
+                            }
+                        }
                     }
+                }
                 } else if (code == 127 || c == '\b') {
                     seenCr = false;
                     tabCount = 0; 
