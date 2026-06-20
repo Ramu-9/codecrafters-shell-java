@@ -20,7 +20,8 @@ public class Main {
         System.out.flush();
 
         StringBuilder inputBuilder = new StringBuilder();
-        int tabCount = 0; // Tracks consecutive tab presses
+        int tabCount = 0;   // Tracks consecutive tab presses
+        boolean seenCr = false; // Tracks carriage return states to handle \r\n safely
 
         try {
             while (true) {
@@ -29,11 +30,8 @@ public class Main {
                 char c = (char) code;
 
                 if (c == '\r') {
-                    continue; // Skip carriage returns entirely to avoid double-prompts
-                }
-
-                if (c == '\n') {
-                    tabCount = 0; // Reset tab count
+                    seenCr = true;
+                    tabCount = 0;
                     System.out.print("\n");
                     System.out.flush();
                     
@@ -44,7 +42,24 @@ public class Main {
                     
                     System.out.print("$ ");
                     System.out.flush();
+                } else if (c == '\n') {
+                    if (seenCr) {
+                        seenCr = false; // Skip the trailing \n of a \r\n sequence
+                    } else {
+                        tabCount = 0;
+                        System.out.print("\n");
+                        System.out.flush();
+                        
+                        String inputLine = inputBuilder.toString();
+                        inputBuilder.setLength(0);
+                        
+                        processAndExecute(inputLine);
+                        
+                        System.out.print("$ ");
+                        System.out.flush();
+                    }
                 } else if (c == '\t') {
+                    seenCr = false;
                     String currentInput = inputBuilder.toString();
                     List<String> matches = new ArrayList<>();
                     
@@ -77,7 +92,7 @@ public class Main {
                         }
                     }
                     
-                    // Sort matches alphabetically as required by the tester
+                    // Sort matches alphabetically as explicitly required by the tester
                     Collections.sort(matches);
                     
                     // 3. Perform completion actions based on matches found
@@ -94,17 +109,17 @@ public class Main {
                     } else {
                         // Multiple matches logic
                         if (tabCount == 0) {
-                            // First Tab: Ring the bell
+                            // First Tab: Ring the alert bell
                             System.out.print("\u0007");
                             System.out.flush();
                             tabCount = 1;
                         } else {
-                            // Second Tab: Display all matches in alphabetical order
+                            // Second Tab: Display matches alphabetically on a new line
                             System.out.print("\n");
                             for (int i = 0; i < matches.size(); i++) {
                                 System.out.print(matches.get(i));
                                 if (i < matches.size() - 1) {
-                                    System.out.print("  "); // Separated by spaces
+                                    System.out.print("  "); // Separated by two spaces
                                 }
                             }
                             System.out.print("\n$ " + currentInput);
@@ -113,14 +128,16 @@ public class Main {
                         }
                     }
                 } else if (code == 127 || c == '\b') {
-                    tabCount = 0; // Reset tab count
+                    seenCr = false;
+                    tabCount = 0; 
                     if (inputBuilder.length() > 0) {
                         inputBuilder.deleteCharAt(inputBuilder.length() - 1);
                         System.out.print("\b \b");
                         System.out.flush();
                     }
                 } else {
-                    tabCount = 0; // Reset tab count
+                    seenCr = false;
+                    tabCount = 0; 
                     inputBuilder.append(c);
                     System.out.print(c);
                     System.out.flush();
@@ -359,7 +376,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally {
+        } finaly {
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
