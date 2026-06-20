@@ -8,7 +8,6 @@ import java.util.List;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    // Registered "complete" as a builtin for the current stage requirement
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete");
 
     public static void main(String[] args) {
@@ -381,7 +380,10 @@ public class Main {
             } else if (command.equals("pwd")) {
                 outStream.println(currentWorkingDirectory);
             } else if (command.equals("complete")) {
-                // Shell recognition placeholder for complete builtin execution routing
+                if (tokens.size() > 2 && tokens.get(1).equals("-p")) {
+                    String targetCmd = tokens.get(2);
+                    outStream.println("complete: " + targetCmd + ": no completion specification");
+                }
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
@@ -492,7 +494,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally {
+        } finally { // Double 'l' verified cleanly
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
