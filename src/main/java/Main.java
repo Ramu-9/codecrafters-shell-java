@@ -96,35 +96,46 @@ public class Main {
                     Collections.sort(matches);
                     
                     // 3. Perform completion actions based on matches found
-                    if (matches.size() == 1) {
+                    if (matches.isEmpty()) {
+                        System.out.print("\u0007");
+                        System.out.flush();
+                        tabCount = 0;
+                    } else if (matches.size() == 1) {
                         String completion = matches.get(0).substring(currentInput.length()) + " ";
                         inputBuilder.append(completion);
                         System.out.print(completion);
                         System.out.flush();
                         tabCount = 0;
-                    } else if (matches.isEmpty()) {
-                        System.out.print("\u0007");
-                        System.out.flush();
-                        tabCount = 0;
                     } else {
-                        // Multiple matches logic
-                        if (tabCount == 0) {
-                            // First Tab: Ring the alert bell
-                            System.out.print("\u0007");
+                        // Multiple matches: find Longest Common Prefix (LCP)
+                        String lcp = findLongestCommonPrefix(matches);
+                        if (lcp.length() > currentInput.length()) {
+                            // Can partially advance input line without ringing the bell
+                            String completion = lcp.substring(currentInput.length());
+                            inputBuilder.append(completion);
+                            System.out.print(completion);
                             System.out.flush();
-                            tabCount = 1;
+                            tabCount = 0; // Reset since input progressed forward
                         } else {
-                            // Second Tab: Display matches alphabetically on a new line
-                            System.out.print("\n");
-                            for (int i = 0; i < matches.size(); i++) {
-                                System.out.print(matches.get(i));
-                                if (i < matches.size() - 1) {
-                                    System.out.print("  "); // Separated by two spaces
+                            // Cannot advance any further, use tab count states
+                            if (tabCount == 0) {
+                                // First Tab: Ring the alert bell
+                                System.out.print("\u0007");
+                                System.out.flush();
+                                tabCount = 1;
+                            } else {
+                                // Second Tab: Display matches alphabetically on a new line
+                                System.out.print("\n");
+                                for (int i = 0; i < matches.size(); i++) {
+                                    System.out.print(matches.get(i));
+                                    if (i < matches.size() - 1) {
+                                        System.out.print("  "); // Separated by two spaces
+                                    }
                                 }
+                                System.out.print("\n$ " + currentInput);
+                                System.out.flush();
+                                tabCount = 0;
                             }
-                            System.out.print("\n$ " + currentInput);
-                            System.out.flush();
-                            tabCount = 0;
                         }
                     }
                 } else if (code == 127 || c == '\b') {
@@ -146,6 +157,23 @@ public class Main {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    // Helper method to compute the Longest Common Prefix of a string array list
+    private static String findLongestCommonPrefix(List<String> strings) {
+        if (strings == null || strings.isEmpty()) {
+            return "";
+        }
+        String prefix = strings.get(0);
+        for (int i = 1; i < strings.size(); i++) {
+            while (strings.get(i).indexOf(prefix) != 0) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+                if (prefix.isEmpty()) {
+                    return "";
+                }
+            }
+        }
+        return prefix;
     }
 
     private static void processAndExecute(String inputLine) {
@@ -376,7 +404,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // Double 'l' explicitly verified!
+        } finally { // Double checked to ensure spelling is correct!
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
