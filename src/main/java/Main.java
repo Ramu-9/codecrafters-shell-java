@@ -92,17 +92,15 @@ public class Main {
                             String argv2 = "";
                             String argv3 = "";
                             
-                            if (endsWithSpace) {
-                                argv2 = "";
-                                if (typedWords.length >= 2) {
+                            if (typedWords.length > 0 && !typedWords[0].isEmpty()) {
+                                if (endsWithSpace) {
+                                    argv2 = "";
                                     argv3 = typedWords[typedWords.length - 1];
-                                }
-                            } else {
-                                if (typedWords.length >= 1) {
+                                } else {
                                     argv2 = typedWords[typedWords.length - 1];
-                                }
-                                if (typedWords.length >= 3) {
-                                    argv3 = typedWords[typedWords.length - 2];
+                                    if (typedWords.length >= 2) { // Fixed: safely extract previous token when length is 2
+                                        argv3 = typedWords[typedWords.length - 2];
+                                    }
                                 }
                             }
 
@@ -147,10 +145,9 @@ public class Main {
                                 System.out.flush();
                                 tabCount = 0;
                             } else {
-                                // Multiple programmable completions matches
+                                // Multiple programmable completion candidates logic
                                 String lcp = findLongestCommonPrefix(scriptMatches);
                                 if (lcp.length() > argv2.length()) {
-                                    // Partially advance input line to the LCP phrase
                                     String completion = lcp.substring(argv2.length());
                                     inputBuilder.append(completion);
                                     System.out.print(completion);
@@ -167,7 +164,7 @@ public class Main {
                                         for (int i = 0; i < scriptMatches.size(); i++) {
                                             System.out.print(scriptMatches.get(i));
                                             if (i < scriptMatches.size() - 1) {
-                                                System.out.print("  ");
+                                                System.out.print("  "); // Separated by spaces
                                             }
                                         }
                                         System.out.print("\n$ " + currentInput);
@@ -182,7 +179,6 @@ public class Main {
                             tabCount = 0;
                         }
                         if (!inputAdvanced && tabCount == 0) {
-                            // Only reset if we completed an action out of state cycles
                             tabCount = 0;
                         }
                     } else {
