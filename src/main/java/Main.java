@@ -21,11 +21,14 @@ public class Main {
             List<String> tokens = parseArguments(input);
             if (tokens.isEmpty()) continue;
             
-            // 1. Detect and Extract Redirection Operators (> , 1> , or 2>)
+            // 1. Detect and Extract Redirection & Append Operators
             String redirectFile = null;
             boolean isRedirect = false;
+            boolean isAppend = false;
+            
             String redirectStderrFile = null;
             boolean isRedirectStderr = false;
+            boolean isAppendStderr = false;
 
             for (int i = 0; i < tokens.size(); i++) {
                 String token = tokens.get(i);
@@ -35,7 +38,17 @@ public class Main {
                         tokens.remove(i + 1);
                         tokens.remove(i);
                         isRedirect = true;
-                        i--; // Step back to adjust for removed tokens
+                        isAppend = false;
+                        i--;
+                    }
+                } else if (token.equals(">>") || token.equals("1>>")) {
+                    if (i + 1 < tokens.size()) {
+                        redirectFile = tokens.get(i + 1);
+                        tokens.remove(i + 1);
+                        tokens.remove(i);
+                        isRedirect = true;
+                        isAppend = true;
+                        i--;
                     }
                 } else if (token.equals("2>")) {
                     if (i + 1 < tokens.size()) {
@@ -43,7 +56,17 @@ public class Main {
                         tokens.remove(i + 1);
                         tokens.remove(i);
                         isRedirectStderr = true;
-                        i--; // Step back to adjust for removed tokens
+                        isAppendStderr = false;
+                        i--;
+                    }
+                } else if (token.equals("2>>")) {
+                    if (i + 1 < tokens.size()) {
+                        redirectStderrFile = tokens.get(i + 1);
+                        tokens.remove(i + 1);
+                        tokens.remove(i);
+                        isRedirectStderr = true;
+                        isAppendStderr = true;
+                        i--;
                     }
                 }
             }
@@ -66,7 +89,8 @@ public class Main {
                     if (outFile.getParentFile() != null) {
                         outFile.getParentFile().mkdirs();
                     }
-                    fosOut = new FileOutputStream(outFile);
+                    // Passing 'isAppend' handles both > (false) and >> (true)
+                    fosOut = new FileOutputStream(outFile, isAppend);
                     outStream = new PrintStream(fosOut);
                 } catch (Exception e) {
                     System.err.println("Shell error setting up stdout redirection: " + e.getMessage());
@@ -83,7 +107,7 @@ public class Main {
                     if (errFile.getParentFile() != null) {
                         errFile.getParentFile().mkdirs();
                     }
-                    fosErr = new FileOutputStream(errFile);
+                    fosErr = new FileOutputStream(errFile, isAppendStderr);
                     errStream = new PrintStream(fosErr);
                 } catch (Exception e) {
                     System.err.println("Shell error setting up stderr redirection: " + e.getMessage());
@@ -174,10 +198,9 @@ public class Main {
                             
                             ProcessBuilder pb = new ProcessBuilder(bashCmd);
                             pb.directory(new File(currentWorkingDirectory));
-                            
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             
-                            // Handle standard output redirection
+                            // Handle standard output redirection (Overwrite vs Append)
                             if (isRedirect) {
                                 File outFile = new File(redirectFile);
                                 if (!outFile.isAbsolute()) {
@@ -186,12 +209,16 @@ public class Main {
                                 if (outFile.getParentFile() != null) {
                                     outFile.getParentFile().mkdirs();
                                 }
-                                pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                                if (isAppend) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
+                                } else {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                                }
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             
-                            // Handle standard error redirection (2>)
+                            // Handle standard error redirection (Overwrite vs Append)
                             if (isRedirectStderr) {
                                 File errFile = new File(redirectStderrFile);
                                 if (!errFile.isAbsolute()) {
@@ -200,7 +227,11 @@ public class Main {
                                 if (errFile.getParentFile() != null) {
                                     errFile.getParentFile().mkdirs();
                                 }
-                                pb.redirectError(ProcessBuilder.Redirect.to(errFile));
+                                if (isAppendStderr) {
+                                    pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
+                                } else {
+                                    pb.redirectError(ProcessBuilder.Redirect.to(errFile));
+                                }
                             } else {
                                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
@@ -215,7 +246,7 @@ public class Main {
                     }
                 }
             } finally {
-                // Safely close file descriptors for builtins
+                // Clean up open file descriptors cleanly
                 if (fosOut != null) {
                     outStream.close();
                     try { fosOut.close(); } catch (Exception ignored) {}
