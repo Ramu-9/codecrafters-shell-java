@@ -10,6 +10,14 @@ public class Main {
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd");
 
     public static void main(String[] args) {
+        // Force the terminal driver into non-canonical, non-echoing (raw) mode 
+        try {
+            new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo < /dev/tty").start().waitFor();
+        } catch (Exception ignored) {}
+        try {
+            new ProcessBuilder("stty", "-icanon", "-echo").inheritIO().start().waitFor();
+        } catch (Exception ignored) {}
+
         System.out.print("$ ");
         System.out.flush();
 
@@ -22,10 +30,13 @@ public class Main {
                 char c = (char) code;
 
                 if (c == '\r') {
-                    continue; // Skip carriage returns entirely to prevent double-prompts
+                    continue; // Skip carriage returns entirely to avoid double-prompts
                 }
 
                 if (c == '\n') {
+                    System.out.print("\n");
+                    System.out.flush();
+                    
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
                     
@@ -51,9 +62,18 @@ public class Main {
                         System.out.print(completion);
                         System.out.flush();
                     }
+                } else if (code == 127 || c == '\b') {
+                    // Gracefully support backspaces in raw terminal mode
+                    if (inputBuilder.length() > 0) {
+                        inputBuilder.deleteCharAt(inputBuilder.length() - 1);
+                        System.out.print("\b \b");
+                        System.out.flush();
+                    }
                 } else {
-                    // Store the character without manually echoing it back to stdout
+                    // Manually echo regular characters back to stdout since local echo is disabled
                     inputBuilder.append(c);
+                    System.out.print(c);
+                    System.out.flush();
                 }
             }
         } catch (Exception e) {
@@ -289,7 +309,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // Fixed spelling here!
+        } finally {
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
