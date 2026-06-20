@@ -289,7 +289,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finaly {
+        } finally { // Fixed spelling here!
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
