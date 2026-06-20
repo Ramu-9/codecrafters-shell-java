@@ -21,18 +21,29 @@ public class Main {
             List<String> tokens = parseArguments(input);
             if (tokens.isEmpty()) continue;
             
-            // 1. Detect and Extract Redirection Operators (> or 1>)
+            // 1. Detect and Extract Redirection Operators (> , 1> , or 2>)
             String redirectFile = null;
             boolean isRedirect = false;
+            String redirectStderrFile = null;
+            boolean isRedirectStderr = false;
+
             for (int i = 0; i < tokens.size(); i++) {
-                if (tokens.get(i).equals(">") || tokens.get(i).equals("1>")) {
+                String token = tokens.get(i);
+                if (token.equals(">") || token.equals("1>")) {
                     if (i + 1 < tokens.size()) {
                         redirectFile = tokens.get(i + 1);
-                        // Remove the filename and the operator token
                         tokens.remove(i + 1);
                         tokens.remove(i);
                         isRedirect = true;
-                        break;
+                        i--; // Step back to adjust for removed tokens
+                    }
+                } else if (token.equals("2>")) {
+                    if (i + 1 < tokens.size()) {
+                        redirectStderrFile = tokens.get(i + 1);
+                        tokens.remove(i + 1);
+                        tokens.remove(i);
+                        isRedirectStderr = true;
+                        i--; // Step back to adjust for removed tokens
                     }
                 }
             }
@@ -40,9 +51,12 @@ public class Main {
             if (tokens.isEmpty()) continue;
             String command = tokens.get(0);
             
-            // 2. Set up output routing for Builtins
+            // 2. Set up dynamic output routing streams for Builtins
             PrintStream outStream = System.out;
-            FileOutputStream fos = null;
+            PrintStream errStream = System.err;
+            FileOutputStream fosOut = null;
+            FileOutputStream fosErr = null;
+            
             if (isRedirect && BUILTINS.contains(command)) {
                 try {
                     File outFile = new File(redirectFile);
@@ -52,10 +66,27 @@ public class Main {
                     if (outFile.getParentFile() != null) {
                         outFile.getParentFile().mkdirs();
                     }
-                    fos = new FileOutputStream(outFile);
-                    outStream = new PrintStream(fos);
+                    fosOut = new FileOutputStream(outFile);
+                    outStream = new PrintStream(fosOut);
                 } catch (Exception e) {
-                    System.err.println("Shell error setting up redirection: " + e.getMessage());
+                    System.err.println("Shell error setting up stdout redirection: " + e.getMessage());
+                    continue;
+                }
+            }
+
+            if (isRedirectStderr && BUILTINS.contains(command)) {
+                try {
+                    File errFile = new File(redirectStderrFile);
+                    if (!errFile.isAbsolute()) {
+                        errFile = new File(currentWorkingDirectory, redirectStderrFile);
+                    }
+                    if (errFile.getParentFile() != null) {
+                        errFile.getParentFile().mkdirs();
+                    }
+                    fosErr = new FileOutputStream(errFile);
+                    errStream = new PrintStream(fosErr);
+                } catch (Exception e) {
+                    System.err.println("Shell error setting up stderr redirection: " + e.getMessage());
                     continue;
                 }
             }
@@ -107,13 +138,13 @@ public class Main {
                         if (targetDir.exists() && targetDir.isDirectory()) {
                             currentWorkingDirectory = targetDir.getCanonicalPath();
                         } else {
-                            System.out.println("cd: " + targetPath + ": No such file or directory");
+                            errStream.println("cd: " + targetPath + ": No such file or directory");
                         }
                     } catch (Exception e) {
-                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                        errStream.println("cd: " + targetPath + ": No such file or directory");
                     }
                 } else {
-                    // 4. Handle External Commands (with standard error passing through)
+                    // 4. Handle External Commands
                     String commandPath = null;
                     if (command.contains("/")) {
                         File file = new File(command);
@@ -144,10 +175,9 @@ public class Main {
                             ProcessBuilder pb = new ProcessBuilder(bashCmd);
                             pb.directory(new File(currentWorkingDirectory));
                             
-                            // Keep error stream writing directly to user's terminal
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             
+                            // Handle standard output redirection
                             if (isRedirect) {
                                 File outFile = new File(redirectFile);
                                 if (!outFile.isAbsolute()) {
@@ -161,6 +191,20 @@ public class Main {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             
+                            // Handle standard error redirection (2>)
+                            if (isRedirectStderr) {
+                                File errFile = new File(redirectStderrFile);
+                                if (!errFile.isAbsolute()) {
+                                    errFile = new File(currentWorkingDirectory, redirectStderrFile);
+                                }
+                                if (errFile.getParentFile() != null) {
+                                    errFile.getParentFile().mkdirs();
+                                }
+                                pb.redirectError(ProcessBuilder.Redirect.to(errFile));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            
                             Process process = pb.start();
                             process.waitFor();
                         } catch (Exception e) {
@@ -171,10 +215,14 @@ public class Main {
                     }
                 }
             } finally {
-                // Safely clean up file handles for builtins on each loop pass
-                if (fos != null) {
+                // Safely close file descriptors for builtins
+                if (fosOut != null) {
                     outStream.close();
-                    try { fos.close(); } catch (Exception ignored) {}
+                    try { fosOut.close(); } catch (Exception ignored) {}
+                }
+                if (fosErr != null) {
+                    errStream.close();
+                    try { fosErr.close(); } catch (Exception ignored) {}
                 }
             }
         }
