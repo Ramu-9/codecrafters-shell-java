@@ -1,4 +1,6 @@
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -19,101 +21,160 @@ public class Main {
             List<String> tokens = parseArguments(input);
             if (tokens.isEmpty()) continue;
             
+            // 1. Detect and Extract Redirection Operators (> or 1>)
+            String redirectFile = null;
+            boolean isRedirect = false;
+            for (int i = 0; i < tokens.size(); i++) {
+                if (tokens.get(i).equals(">") || tokens.get(i).equals("1>")) {
+                    if (i + 1 < tokens.size()) {
+                        redirectFile = tokens.get(i + 1);
+                        // Remove the filename and the operator token
+                        tokens.remove(i + 1);
+                        tokens.remove(i);
+                        isRedirect = true;
+                        break;
+                    }
+                }
+            }
+
+            if (tokens.isEmpty()) continue;
             String command = tokens.get(0);
             
-            // 1. Handle Builtins
-            if (command.equals("exit")) {
-                if (tokens.size() > 1 && tokens.get(1).equals("0")) {
-                    System.exit(0);
-                }
-                System.exit(0); 
-            } else if (command.equals("echo")) {
-                StringBuilder output = new StringBuilder();
-                for (int i = 1; i < tokens.size(); i++) {
-                    output.append(tokens.get(i));
-                    if (i < tokens.size() - 1) {
-                        output.append(" ");
+            // 2. Set up output routing for Builtins
+            PrintStream outStream = System.out;
+            FileOutputStream fos = null;
+            if (isRedirect && BUILTINS.contains(command)) {
+                try {
+                    File outFile = new File(redirectFile);
+                    if (!outFile.isAbsolute()) {
+                        outFile = new File(currentWorkingDirectory, redirectFile);
                     }
+                    if (outFile.getParentFile() != null) {
+                        outFile.getParentFile().mkdirs();
+                    }
+                    fos = new FileOutputStream(outFile);
+                    outStream = new PrintStream(fos);
+                } catch (Exception e) {
+                    System.err.println("Shell error setting up redirection: " + e.getMessage());
+                    continue;
                 }
-                System.out.println(output.toString());
-            } else if (command.equals("pwd")) {
-                System.out.println(currentWorkingDirectory);
-            } else if (command.equals("type")) {
-                if (tokens.size() > 1) {
-                    String targetCmd = tokens.get(1);
-                    if (BUILTINS.contains(targetCmd)) {
-                        System.out.println(targetCmd + " is a shell builtin");
-                    } else {
-                        String externalPath = getPath(targetCmd);
-                        if (externalPath != null) {
-                            System.out.println(targetCmd + " is " + externalPath);
-                        } else {
-                            System.out.println(targetCmd + ": not found");
+            }
+
+            try {
+                // 3. Handle Builtins
+                if (command.equals("exit")) {
+                    if (tokens.size() > 1 && tokens.get(1).equals("0")) {
+                        System.exit(0);
+                    }
+                    System.exit(0); 
+                } else if (command.equals("echo")) {
+                    StringBuilder output = new StringBuilder();
+                    for (int i = 1; i < tokens.size(); i++) {
+                        output.append(tokens.get(i));
+                        if (i < tokens.size() - 1) {
+                            output.append(" ");
                         }
                     }
-                }
-            } else if (command.equals("cd")) {
-                String targetPath = (tokens.size() > 1) ? tokens.get(1) : System.getenv("HOME");
-                if (targetPath.equals("~")) {
-                    targetPath = System.getenv("HOME");
-                }
-                
-                File targetDir = new File(targetPath);
-                if (!targetDir.isAbsolute()) {
-                    targetDir = new File(currentWorkingDirectory, targetPath);
-                }
-                
-                try {
-                    if (targetDir.exists() && targetDir.isDirectory()) {
-                        currentWorkingDirectory = targetDir.getCanonicalPath();
-                    } else {
+                    outStream.println(output.toString());
+                } else if (command.equals("pwd")) {
+                    outStream.println(currentWorkingDirectory);
+                } else if (command.equals("type")) {
+                    if (tokens.size() > 1) {
+                        String targetCmd = tokens.get(1);
+                        if (BUILTINS.contains(targetCmd)) {
+                            outStream.println(targetCmd + " is a shell builtin");
+                        } else {
+                            String externalPath = getPath(targetCmd);
+                            if (externalPath != null) {
+                                outStream.println(targetCmd + " is " + externalPath);
+                            } else {
+                                outStream.println(targetCmd + ": not found");
+                            }
+                        }
+                    }
+                } else if (command.equals("cd")) {
+                    String targetPath = (tokens.size() > 1) ? tokens.get(1) : System.getenv("HOME");
+                    if (targetPath.equals("~")) {
+                        targetPath = System.getenv("HOME");
+                    }
+                    
+                    File targetDir = new File(targetPath);
+                    if (!targetDir.isAbsolute()) {
+                        targetDir = new File(currentWorkingDirectory, targetPath);
+                    }
+                    
+                    try {
+                        if (targetDir.exists() && targetDir.isDirectory()) {
+                            currentWorkingDirectory = targetDir.getCanonicalPath();
+                        } else {
+                            System.out.println("cd: " + targetPath + ": No such file or directory");
+                        }
+                    } catch (Exception e) {
                         System.out.println("cd: " + targetPath + ": No such file or directory");
                     }
-                } catch (Exception e) {
-                    System.out.println("cd: " + targetPath + ": No such file or directory");
-                }
-            } else {
-                // 2. Handle External Commands (including quoted executables)
-                String commandPath = null;
-                if (command.contains("/")) {
-                    File file = new File(command);
-                    if (!file.isAbsolute()) {
-                        file = new File(currentWorkingDirectory, command);
-                    }
-                    if (file.exists() && file.isFile() && file.canExecute()) {
-                        commandPath = file.getAbsolutePath();
-                    }
                 } else {
-                    commandPath = getPath(command);
-                }
-
-                if (commandPath != null) {
-                    try {
-                        // Use bash exec -a to set the program name (argv[0]) to exactly what 
-                        // the user typed, while executing the absolute target binary path cleanly.
-                        List<String> bashCmd = new ArrayList<>();
-                        bashCmd.add("bash");
-                        bashCmd.add("-c");
-                        bashCmd.add("exec -a \"$1\" \"$2\" \"${@:3}\"");
-                        bashCmd.add("bash");       // $0 for bash script context
-                        bashCmd.add(command);      // $1 -> Passed to exec -a as custom argv[0]
-                        bashCmd.add(commandPath);  // $2 -> Path to the target binary executable
-                        
-                        // Append remaining command arguments ($3, $4, ...)
-                        for (int i = 1; i < tokens.size(); i++) {
-                            bashCmd.add(tokens.get(i));
+                    // 4. Handle External Commands (with standard error passing through)
+                    String commandPath = null;
+                    if (command.contains("/")) {
+                        File file = new File(command);
+                        if (!file.isAbsolute()) {
+                            file = new File(currentWorkingDirectory, command);
                         }
-                        
-                        ProcessBuilder pb = new ProcessBuilder(bashCmd);
-                        pb.directory(new File(currentWorkingDirectory));
-                        pb.inheritIO();
-                        Process process = pb.start();
-                        process.waitFor();
-                    } catch (Exception e) {
+                        if (file.exists() && file.isFile() && file.canExecute()) {
+                            commandPath = file.getAbsolutePath();
+                        }
+                    } else {
+                        commandPath = getPath(command);
+                    }
+
+                    if (commandPath != null) {
+                        try {
+                            List<String> bashCmd = new ArrayList<>();
+                            bashCmd.add("bash");
+                            bashCmd.add("-c");
+                            bashCmd.add("exec -a \"$1\" \"$2\" \"${@:3}\"");
+                            bashCmd.add("bash");       
+                            bashCmd.add(command);      
+                            bashCmd.add(commandPath);  
+                            
+                            for (int i = 1; i < tokens.size(); i++) {
+                                bashCmd.add(tokens.get(i));
+                            }
+                            
+                            ProcessBuilder pb = new ProcessBuilder(bashCmd);
+                            pb.directory(new File(currentWorkingDirectory));
+                            
+                            // Keep error stream writing directly to user's terminal
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            
+                            if (isRedirect) {
+                                File outFile = new File(redirectFile);
+                                if (!outFile.isAbsolute()) {
+                                    outFile = new File(currentWorkingDirectory, redirectFile);
+                                }
+                                if (outFile.getParentFile() != null) {
+                                    outFile.getParentFile().mkdirs();
+                                }
+                                pb.redirectOutput(ProcessBuilder.Redirect.to(outFile));
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            
+                            Process process = pb.start();
+                            process.waitFor();
+                        } catch (Exception e) {
+                            System.out.println(command + ": command not found");
+                        }
+                    } else {
                         System.out.println(command + ": command not found");
                     }
-                } else {
-                    System.out.println(command + ": command not found");
+                }
+            } finally {
+                // Safely clean up file handles for builtins on each loop pass
+                if (fos != null) {
+                    outStream.close();
+                    try { fos.close(); } catch (Exception ignored) {}
                 }
             }
         }
@@ -149,10 +210,8 @@ public class Main {
             if (isEscaped) {
                 currentToken.append(c);
                 isEscaped = false;
-            } else if (c == '\\') {
-                if (inSingleQuotes) {
-                    currentToken.append(c);
-                } else if (inDoubleQuotes) {
+            } else if (c == '\\' && !inSingleQuotes) {
+                if (inDoubleQuotes) {
                     if (i + 1 < input.length()) {
                         char next = input.charAt(i + 1);
                         if (next == '"' || next == '\\' || next == '$' || next == '`') {
