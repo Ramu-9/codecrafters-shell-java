@@ -4,11 +4,16 @@ import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete");
+    
+    // Static map to store registered completion specifications (command -> completerPath)
+    private static final Map<String, String> completionSpecs = new HashMap<>();
 
     public static void main(String[] args) {
         // Force the terminal driver into non-canonical, non-echoing (raw) mode 
@@ -382,7 +387,16 @@ public class Main {
             } else if (command.equals("complete")) {
                 if (tokens.size() > 2 && tokens.get(1).equals("-p")) {
                     String targetCmd = tokens.get(2);
-                    outStream.println("complete: " + targetCmd + ": no completion specification");
+                    if (completionSpecs.containsKey(targetCmd)) {
+                        // Reconstruct clean output format with single quotes around the path
+                        outStream.println("complete -C '" + completionSpecs.get(targetCmd) + "' " + targetCmd);
+                    } else {
+                        outStream.println("complete: " + targetCmd + ": no completion specification");
+                    }
+                } else if (tokens.size() > 3 && tokens.get(1).equals("-C")) {
+                    String path = tokens.get(2);
+                    String targetCmd = tokens.get(3);
+                    completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
@@ -494,7 +508,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // Double 'l' verified cleanly
+        } finally { // Double 'l' spelling verified!
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
