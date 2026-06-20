@@ -167,14 +167,7 @@ public class Main {
             File executable = findExecutable(cmd);
 
             if (executable != null) {
-                List<String> processCommand = new ArrayList<>();
-                processCommand.add(executable.getAbsolutePath());
-
-                for (int i = 1; i < parts.size(); i++) {
-                    processCommand.add(parts.get(i));
-                }
-
-                ProcessBuilder pb = new ProcessBuilder(processCommand);
+                ProcessBuilder pb = new ProcessBuilder(parts);
                 pb.directory(currentDirectory);
                 pb.inheritIO();
 
