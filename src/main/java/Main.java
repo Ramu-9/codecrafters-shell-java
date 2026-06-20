@@ -79,7 +79,7 @@ public class Main {
                 String commandPath = getPath(command);
                 if (commandPath != null) {
                     try {
-                        tokens.set(0, commandPath);
+                        // DON'T replace tokens.set(0, commandPath) - keep original command name
                         ProcessBuilder pb = new ProcessBuilder(tokens);
                         pb.directory(new File(currentWorkingDirectory));
                         pb.inheritIO();
