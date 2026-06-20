@@ -135,18 +135,34 @@ public class Main {
                             }
                         }
                     } else {
-                        // ==========================================
-                        // 2. FILENAME COMPLETION (Input contains spaces)
-                        // ==========================================
-                        String prefix = currentInput.substring(lastSpace + 1);
+                        // ==========================================================
+                        // 2. FILENAME / PATH COMPLETION (Input contains spaces)
+                        // ==========================================================
+                        String fullToken = currentInput.substring(lastSpace + 1);
                         List<String> matches = new ArrayList<>();
+                        String filePrefix = "";
+                        File targetDir = null;
+
+                        // Check if we are completing a nested subdirectory path
+                        if (fullToken.contains("/")) {
+                            int lastSlash = fullToken.lastIndexOf('/');
+                            String dirPart = fullToken.substring(0, lastSlash + 1);
+                            filePrefix = fullToken.substring(lastSlash + 1);
+                            
+                            targetDir = new File(dirPart);
+                            if (!targetDir.isAbsolute()) {
+                                targetDir = new File(currentWorkingDirectory, dirPart);
+                            }
+                        } else {
+                            filePrefix = fullToken;
+                            targetDir = new File(currentWorkingDirectory);
+                        }
                         
-                        File dir = new File(currentWorkingDirectory);
-                        if (dir.exists() && dir.isDirectory()) {
-                            File[] files = dir.listFiles();
+                        if (targetDir.exists() && targetDir.isDirectory()) {
+                            File[] files = targetDir.listFiles();
                             if (files != null) {
                                 for (File file : files) {
-                                    if (file.isFile() && file.getName().startsWith(prefix)) {
+                                    if (file.getName().startsWith(filePrefix)) {
                                         matches.add(file.getName());
                                     }
                                 }
@@ -156,7 +172,7 @@ public class Main {
                         Collections.sort(matches);
                         
                         if (matches.size() == 1) {
-                            String completion = matches.get(0).substring(prefix.length()) + " ";
+                            String completion = matches.get(0).substring(filePrefix.length()) + " ";
                             inputBuilder.append(completion);
                             System.out.print(completion);
                             System.out.flush();
