@@ -76,26 +76,61 @@ public class Main {
                     }
 
                     // ==========================================================
-                    // 1. PROGRAMMABLE COMPLETION INTERCEPTION
+                    // 1. PROGRAMMABLE COMPLETION INTERCEPTION WITH CONTEXT ARGS
                     // ==========================================================
                     if (!firstWord.isEmpty() && completionSpecs.containsKey(firstWord)) {
                         try {
                             String completerScript = completionSpecs.get(firstWord);
-                            ProcessBuilder pbCompleter = new ProcessBuilder(completerScript);
+                            
+                            // Parse context arguments dynamically based on input state
+                            String inputForArgs = currentInput.stripLeading();
+                            boolean endsWithSpace = inputForArgs.endsWith(" ") || inputForArgs.endsWith("\t");
+                            String[] typedWords = inputForArgs.trim().split("\\s+");
+                            
+                            String argv1 = firstWord;
+                            String argv2 = "";
+                            String argv3 = "";
+                            
+                            if (endsWithSpace) {
+                                argv2 = "";
+                                if (typedWords.length >= 2) {
+                                    argv3 = typedWords[typedWords.length - 1];
+                                }
+                            } else {
+                                if (typedWords.length >= 1) {
+                                    argv2 = typedWords[typedWords.length - 1];
+                                }
+                                if (typedWords.length >= 3) {
+                                    argv3 = typedWords[typedWords.length - 2];
+                                }
+                            }
+
+                            // Pass argv[1], argv[2], argv[3] directly to the completer process
+                            ProcessBuilder pbCompleter = new ProcessBuilder(completerScript, argv1, argv2, argv3);
                             Process pCompleter = pbCompleter.start();
                             
-                            // Read stdout from the completer script
                             BufferedReader reader = new BufferedReader(new InputStreamReader(pCompleter.getInputStream()));
                             String line = reader.readLine();
                             pCompleter.waitFor();
                             
                             if (line != null && !line.trim().isEmpty()) {
-                                String completion = line.trim() + " ";
+                                String completedWord = line.trim();
+                                
+                                // Erase the partial prefix text currently written on screen
+                                int toDelete = argv2.length();
+                                if (toDelete > 0) {
+                                    inputBuilder.setLength(inputBuilder.length() - toDelete);
+                                    for (int i = 0; i < toDelete; i++) {
+                                        System.out.print("\b \b");
+                                    }
+                                }
+                                
+                                // Append the fully evaluated candidate word and a trailing space
+                                String completion = completedWord + " ";
                                 inputBuilder.append(completion);
                                 System.out.print(completion);
                                 System.out.flush();
                             } else {
-                                // Ring the terminal bell if the script returns no output or an empty line
                                 System.out.print("\u0007");
                                 System.out.flush();
                             }
