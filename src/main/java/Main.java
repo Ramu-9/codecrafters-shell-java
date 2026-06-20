@@ -1,11 +1,14 @@
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    // Keep track of the shell's current working directory globally
     private static String currentWorkingDirectory = System.getProperty("user.dir");
+    
+    // Track our supported shell builtins
+    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd");
 
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
@@ -36,25 +39,33 @@ public class Main {
                 }
                 System.out.println(output.toString());
             } else if (command.equals("pwd")) {
-                // Print the tracked current working directory
                 System.out.println(currentWorkingDirectory);
+            } else if (command.equals("type")) {
+                if (tokens.size() > 1) {
+                    String targetCmd = tokens.get(1);
+                    if (BUILTINS.contains(targetCmd)) {
+                        System.out.println(targetCmd + " is a shell builtin");
+                    } else {
+                        String externalPath = getPath(targetCmd);
+                        if (externalPath != null) {
+                            System.out.println(targetCmd + " is " + externalPath);
+                        } else {
+                            System.out.println(targetCmd + ": not found");
+                        }
+                    }
+                }
             } else if (command.equals("cd")) {
-                // Handle navigation
                 String targetPath = (tokens.size() > 1) ? tokens.get(1) : System.getenv("HOME");
-                
-                // Handle Home shortcut shortcut if tester requests it
                 if (targetPath.equals("~")) {
                     targetPath = System.getenv("HOME");
                 }
                 
                 File targetDir = new File(targetPath);
-                // Resolve relative paths safely against our current tracking directory
                 if (!targetDir.isAbsolute()) {
                     targetDir = new File(currentWorkingDirectory, targetPath);
                 }
                 
                 try {
-                    // CanonicalPath cleans up absolute translations like "/../" or "/./"
                     if (targetDir.exists() && targetDir.isDirectory()) {
                         currentWorkingDirectory = targetDir.getCanonicalPath();
                     } else {
@@ -64,16 +75,13 @@ public class Main {
                     System.out.println("cd: " + targetPath + ": No such file or directory");
                 }
             } else {
-                // 2. Handle External Commands (like cat, ls, etc.)
+                // 2. Handle External Commands
                 String commandPath = getPath(command);
                 if (commandPath != null) {
                     try {
                         tokens.set(0, commandPath);
                         ProcessBuilder pb = new ProcessBuilder(tokens);
-                        
-                        // CRITICAL: Force external commands to run inside our shell's tracked directory
                         pb.directory(new File(currentWorkingDirectory));
-                        
                         pb.inheritIO();
                         Process process = pb.start();
                         process.waitFor();
