@@ -170,12 +170,15 @@ public class Main {
                         
                         Collections.sort(matches);
                         
-                        if (matches.size() == 1) {
+                        if (matches.isEmpty()) {
+                            // Ring the terminal bell character when no filenames match
+                            System.out.print("\u0007");
+                            System.out.flush();
+                        } else if (matches.size() == 1) {
                             String matchedName = matches.get(0);
                             File matchedFile = new File(targetDir, matchedName);
                             String completion = matchedName.substring(filePrefix.length());
                             
-                            // Directory Completion rule: trailing slash with no trailing space
                             if (matchedFile.isDirectory()) {
                                 completion += "/";
                             } else {
@@ -453,7 +456,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // 'finally' spelling double-checked!
+        } finally { // Double 'l' spelling verified cleanly
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
