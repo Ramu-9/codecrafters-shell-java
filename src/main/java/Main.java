@@ -89,13 +89,20 @@ public class Main {
                             String line = reader.readLine();
                             pCompleter.waitFor();
                             
-                            if (line != null) {
+                            if (line != null && !line.trim().isEmpty()) {
                                 String completion = line.trim() + " ";
                                 inputBuilder.append(completion);
                                 System.out.print(completion);
                                 System.out.flush();
+                            } else {
+                                // Ring the terminal bell if the script returns no output or an empty line
+                                System.out.print("\u0007");
+                                System.out.flush();
                             }
-                        } catch (Exception ignored) {}
+                        } catch (Exception e) {
+                            System.out.print("\u0007");
+                            System.out.flush();
+                        }
                         tabCount = 0;
                     } else {
                         // ==========================================================
@@ -170,7 +177,7 @@ public class Main {
                                         System.out.flush();
                                         tabCount = 0;
                                     }
-                                    }
+                                }
                             }
                         } else {
                             // Filename / Path Completion
