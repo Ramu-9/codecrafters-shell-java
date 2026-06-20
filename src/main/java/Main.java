@@ -8,7 +8,8 @@ import java.util.List;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd");
+    // Registered "complete" as a builtin for the current stage requirement
+    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete");
 
     public static void main(String[] args) {
         // Force the terminal driver into non-canonical, non-echoing (raw) mode 
@@ -113,7 +114,7 @@ public class Main {
                                 String completion = lcp.substring(currentInput.length());
                                 inputBuilder.append(completion);
                                 System.out.print(completion);
-                                System.flush();
+                                System.out.flush();
                                 tabCount = 0;
                             } else {
                                 if (tabCount == 0) {
@@ -136,7 +137,7 @@ public class Main {
                         }
                     } else {
                         // ==========================================================
-                        // 2. FILENAME / PATH / DIRECTORY COMPLETION (Any Position)
+                        // 2. FILENAME / PATH / DIRECTORY COMPLETION
                         // ==========================================================
                         String fullToken = currentInput.substring(lastSpace + 1);
                         List<String> matches = new ArrayList<>();
@@ -190,10 +191,8 @@ public class Main {
                             System.out.flush();
                             tabCount = 0;
                         } else {
-                            // Multiple filename matches: check for Longest Common Prefix (LCP)
                             String lcp = findLongestCommonPrefix(matches);
                             if (lcp.length() > filePrefix.length()) {
-                                // Partially advance line to the common prefix offset without slashes/spaces
                                 String completion = lcp.substring(filePrefix.length());
                                 inputBuilder.append(completion);
                                 System.out.print(completion);
@@ -381,6 +380,8 @@ public class Main {
                 outStream.println(output.toString());
             } else if (command.equals("pwd")) {
                 outStream.println(currentWorkingDirectory);
+            } else if (command.equals("complete")) {
+                // Shell recognition placeholder for complete builtin execution routing
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
@@ -491,7 +492,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // Double 'l' spelling cleanly verified
+        } finally {
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
