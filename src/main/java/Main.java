@@ -140,7 +140,7 @@ public class Main {
                     tabCount = 0; 
                     inputBuilder.append(c);
                     System.out.print(c);
-                    System.out.flush();
+                    System.flush();
                 }
             }
         } catch (Exception e) {
@@ -376,7 +376,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finaly {
+        } finally { // Fixed to 'finally' with double 'l'
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
