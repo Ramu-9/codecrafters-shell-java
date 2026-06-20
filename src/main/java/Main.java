@@ -14,9 +14,6 @@ public class Main {
         try {
             new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo < /dev/tty").start().waitFor();
         } catch (Exception ignored) {}
-        try {
-            new ProcessBuilder("stty", "-icanon", "-echo").inheritIO().start().waitFor();
-        } catch (Exception ignored) {}
 
         System.out.print("$ ");
         System.out.flush();
@@ -60,6 +57,10 @@ public class Main {
                         String completion = matches.get(0).substring(currentInput.length()) + " ";
                         inputBuilder.append(completion);
                         System.out.print(completion);
+                        System.out.flush();
+                    } else if (matches.isEmpty()) {
+                        // Ring the terminal bell character \x07 when no completions match
+                        System.out.print("\u0007");
                         System.out.flush();
                     }
                 } else if (code == 127 || c == '\b') {
