@@ -10,19 +10,10 @@ public class Main {
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd");
 
     public static void main(String[] args) {
-        // Set terminal driver to raw/non-canonical mode so tabs are delivered instantly
-        try {
-            ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c", "stty -echo -icanon min 1 < /dev/tty");
-            pb.start().waitFor();
-        } catch (Exception e) {
-            // Fallback for non-TTY testing runner environments
-        }
-
         System.out.print("$ ");
         System.out.flush();
 
         StringBuilder inputBuilder = new StringBuilder();
-        boolean lastWasCr = false;
 
         try {
             while (true) {
@@ -31,29 +22,21 @@ public class Main {
                 char c = (char) code;
 
                 if (c == '\r') {
-                    lastWasCr = true;
-                    System.out.print("\r\n");
-                    System.out.flush();
-                    processAndExecute(inputBuilder.toString());
+                    continue; // Skip carriage returns entirely to prevent double-prompts
+                }
+
+                if (c == '\n') {
+                    String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
+                    
+                    processAndExecute(inputLine);
+                    
                     System.out.print("$ ");
                     System.out.flush();
-                } else if (c == '\n') {
-                    if (lastWasCr) {
-                        lastWasCr = false; // Collapse CRLF pairs smoothly
-                    } else {
-                        System.out.print("\r\n");
-                        System.out.flush();
-                        processAndExecute(inputBuilder.toString());
-                        inputBuilder.setLength(0);
-                        System.out.print("$ ");
-                        System.out.flush();
-                    }
                 } else if (c == '\t') {
-                    lastWasCr = false;
                     String currentInput = inputBuilder.toString();
                     
-                    // Filter down list matching prefixes
+                    // Find matching builtins based on the current input prefix
                     List<String> matches = new ArrayList<>();
                     for (String builtin : BUILTINS) {
                         if (builtin.startsWith(currentInput)) {
@@ -68,18 +51,9 @@ public class Main {
                         System.out.print(completion);
                         System.out.flush();
                     }
-                } else if (code == 127 || c == '\b') {
-                    lastWasCr = false;
-                    if (inputBuilder.length() > 0) {
-                        inputBuilder.deleteCharAt(inputBuilder.length() - 1);
-                        System.out.print("\b \b");
-                        System.out.flush();
-                    }
                 } else {
-                    lastWasCr = false;
+                    // Store the character without manually echoing it back to stdout
                     inputBuilder.append(c);
-                    System.out.print(c);
-                    System.out.flush();
                 }
             }
         } catch (Exception e) {
@@ -315,7 +289,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally {
+        } finaly {
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
