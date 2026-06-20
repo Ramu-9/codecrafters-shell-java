@@ -190,31 +190,39 @@ public class Main {
                             System.out.flush();
                             tabCount = 0;
                         } else {
-                            // Multiple filename matches logic
-                            if (tabCount == 0) {
-                                // First Tab: Ring the alert bell
-                                System.out.print("\u0007");
+                            // Multiple filename matches: check for Longest Common Prefix (LCP)
+                            String lcp = findLongestCommonPrefix(matches);
+                            if (lcp.length() > filePrefix.length()) {
+                                // Partially advance line to the common prefix offset without slashes/spaces
+                                String completion = lcp.substring(filePrefix.length());
+                                inputBuilder.append(completion);
+                                System.out.print(completion);
                                 System.out.flush();
-                                tabCount = 1;
+                                tabCount = 0; 
                             } else {
-                                // Second Tab: List matches on a new line
-                                System.out.print("\n");
-                                for (int i = 0; i < matches.size(); i++) {
-                                    String matchedName = matches.get(i);
-                                    File matchedFile = new File(targetDir, matchedName);
-                                    
-                                    System.out.print(matchedName);
-                                    if (matchedFile.isDirectory()) {
-                                        System.out.print("/");
+                                if (tabCount == 0) {
+                                    System.out.print("\u0007");
+                                    System.out.flush();
+                                    tabCount = 1;
+                                } else {
+                                    System.out.print("\n");
+                                    for (int i = 0; i < matches.size(); i++) {
+                                        String matchedName = matches.get(i);
+                                        File matchedFile = new File(targetDir, matchedName);
+                                        
+                                        System.out.print(matchedName);
+                                        if (matchedFile.isDirectory()) {
+                                            System.out.print("/");
+                                        }
+                                        
+                                        if (i < matches.size() - 1) {
+                                            System.out.print("  "); 
+                                        }
                                     }
-                                    
-                                    if (i < matches.size() - 1) {
-                                        System.out.print("  "); // Separated by two spaces
-                                    }
+                                    System.out.print("\n$ " + currentInput);
+                                    System.out.flush();
+                                    tabCount = 0;
                                 }
-                                System.out.print("\n$ " + currentInput);
-                                System.out.flush();
-                                tabCount = 0;
                             }
                         }
                     }
@@ -483,7 +491,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // 'finally' spelling double-checked!
+        } finally { // Double 'l' spelling thoroughly checked!
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
