@@ -31,18 +31,15 @@ public class Main {
 
             String command = sc.nextLine();
 
-            // exit
             if (command.equals("exit")) {
                 break;
             }
 
-            // echo
             if (command.startsWith("echo ")) {
                 System.out.println(command.substring(5));
                 continue;
             }
 
-            // type
             if (command.startsWith("type ")) {
                 String cmd = command.substring(5);
 
@@ -64,14 +61,11 @@ public class Main {
                 continue;
             }
 
-            // external commands
             String[] parts = command.split(" ");
 
             File executable = findExecutable(parts[0]);
 
             if (executable != null) {
-                parts[0] = executable.getAbsolutePath();
-
                 ProcessBuilder pb = new ProcessBuilder(parts);
                 pb.inheritIO();
 
