@@ -136,14 +136,13 @@ public class Main {
                         }
                     } else {
                         // ==========================================================
-                        // 2. FILENAME / PATH COMPLETION (Input contains spaces)
+                        // 2. FILENAME / PATH / DIRECTORY COMPLETION
                         // ==========================================================
                         String fullToken = currentInput.substring(lastSpace + 1);
                         List<String> matches = new ArrayList<>();
                         String filePrefix = "";
                         File targetDir = null;
 
-                        // Check if we are completing a nested subdirectory path
                         if (fullToken.contains("/")) {
                             int lastSlash = fullToken.lastIndexOf('/');
                             String dirPart = fullToken.substring(0, lastSlash + 1);
@@ -172,7 +171,17 @@ public class Main {
                         Collections.sort(matches);
                         
                         if (matches.size() == 1) {
-                            String completion = matches.get(0).substring(filePrefix.length()) + " ";
+                            String matchedName = matches.get(0);
+                            File matchedFile = new File(targetDir, matchedName);
+                            String completion = matchedName.substring(filePrefix.length());
+                            
+                            // Directory Completion rule: trailing slash with no trailing space
+                            if (matchedFile.isDirectory()) {
+                                completion += "/";
+                            } else {
+                                completion += " ";
+                            }
+                            
                             inputBuilder.append(completion);
                             System.out.print(completion);
                             System.out.flush();
@@ -444,7 +453,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // double checked 'finally' spelling!
+        } finally { // 'finally' spelling double-checked!
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
