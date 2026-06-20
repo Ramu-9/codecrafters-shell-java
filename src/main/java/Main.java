@@ -38,14 +38,22 @@ public class Main {
                 break;
             }
 
-            // cd (absolute paths)
+            // cd
             if (command.startsWith("cd ")) {
                 String path = command.substring(3);
 
-                File dir = new File(path);
+                File dir;
+
+                if (path.startsWith("/")) {
+                    dir = new File(path);
+                } else {
+                    dir = new File(currentDirectory, path);
+                }
+
+                dir = dir.getCanonicalFile();
 
                 if (dir.exists() && dir.isDirectory()) {
-                    currentDirectory = dir.getCanonicalFile();
+                    currentDirectory = dir;
                 } else {
                     System.out.println("cd: " + path + ": No such file or directory");
                 }
@@ -96,7 +104,6 @@ public class Main {
 
             if (executable != null) {
                 ProcessBuilder pb = new ProcessBuilder(parts);
-
                 pb.directory(currentDirectory);
                 pb.inheritIO();
 
