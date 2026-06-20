@@ -113,7 +113,7 @@ public class Main {
                                 String completion = lcp.substring(currentInput.length());
                                 inputBuilder.append(completion);
                                 System.out.print(completion);
-                                System.out.flush();
+                                System.flush();
                                 tabCount = 0;
                             } else {
                                 if (tabCount == 0) {
@@ -136,7 +136,7 @@ public class Main {
                         }
                     } else {
                         // ==========================================================
-                        // 2. FILENAME / PATH / DIRECTORY COMPLETION
+                        // 2. FILENAME / PATH / DIRECTORY COMPLETION (Any Position)
                         // ==========================================================
                         String fullToken = currentInput.substring(lastSpace + 1);
                         List<String> matches = new ArrayList<>();
@@ -491,7 +491,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // Double 'l' spelling thoroughly checked!
+        } finally { // Double 'l' spelling cleanly verified
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
