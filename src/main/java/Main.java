@@ -73,7 +73,7 @@ public class Main {
                     System.out.println("cd: " + targetPath + ": No such file or directory");
                 }
             } else {
-                // 2. Handle External Commands
+                // 2. Handle External Commands (including quoted executables)
                 String commandPath = null;
                 if (command.contains("/")) {
                     File file = new File(command);
@@ -89,17 +89,22 @@ public class Main {
 
                 if (commandPath != null) {
                     try {
-                        ProcessBuilder pb;
-                        if (command.contains("/")) {
-                            // Explicit paths need the absolute route to run safely
-                            List<String> execTokens = new ArrayList<>(tokens);
-                            execTokens.set(0, commandPath);
-                            pb = new ProcessBuilder(execTokens);
-                        } else {
-                            // Standard commands use original tokens to preserve short command name in Arg #0
-                            pb = new ProcessBuilder(tokens);
+                        // Use bash exec -a to set the program name (argv[0]) to exactly what 
+                        // the user typed, while executing the absolute target binary path cleanly.
+                        List<String> bashCmd = new ArrayList<>();
+                        bashCmd.add("bash");
+                        bashCmd.add("-c");
+                        bashCmd.add("exec -a \"$1\" \"$2\" \"${@:3}\"");
+                        bashCmd.add("bash");       // $0 for bash script context
+                        bashCmd.add(command);      // $1 -> Passed to exec -a as custom argv[0]
+                        bashCmd.add(commandPath);  // $2 -> Path to the target binary executable
+                        
+                        // Append remaining command arguments ($3, $4, ...)
+                        for (int i = 1; i < tokens.size(); i++) {
+                            bashCmd.add(tokens.get(i));
                         }
                         
+                        ProcessBuilder pb = new ProcessBuilder(bashCmd);
                         pb.directory(new File(currentWorkingDirectory));
                         pb.inheritIO();
                         Process process = pb.start();
