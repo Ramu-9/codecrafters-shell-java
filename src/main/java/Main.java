@@ -3,6 +3,7 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class Main {
@@ -19,6 +20,7 @@ public class Main {
         System.out.flush();
 
         StringBuilder inputBuilder = new StringBuilder();
+        int tabCount = 0; // Tracks consecutive tab presses
 
         try {
             while (true) {
@@ -31,6 +33,7 @@ public class Main {
                 }
 
                 if (c == '\n') {
+                    tabCount = 0; // Reset tab count
                     System.out.print("\n");
                     System.out.flush();
                     
@@ -74,29 +77,50 @@ public class Main {
                         }
                     }
                     
-                    // 3. Perform the completion actions
+                    // Sort matches alphabetically as required by the tester
+                    Collections.sort(matches);
+                    
+                    // 3. Perform completion actions based on matches found
                     if (matches.size() == 1) {
-                        // If exactly one match is found (builtin or executable), autocomplete it with a space
                         String completion = matches.get(0).substring(currentInput.length()) + " ";
                         inputBuilder.append(completion);
                         System.out.print(completion);
                         System.out.flush();
+                        tabCount = 0;
                     } else if (matches.isEmpty()) {
-                        // Ring the terminal bell character \x07 when no completions match
                         System.out.print("\u0007");
                         System.out.flush();
+                        tabCount = 0;
+                    } else {
+                        // Multiple matches logic
+                        if (tabCount == 0) {
+                            // First Tab: Ring the bell
+                            System.out.print("\u0007");
+                            System.out.flush();
+                            tabCount = 1;
+                        } else {
+                            // Second Tab: Display all matches in alphabetical order
+                            System.out.print("\n");
+                            for (int i = 0; i < matches.size(); i++) {
+                                System.out.print(matches.get(i));
+                                if (i < matches.size() - 1) {
+                                    System.out.print("  "); // Separated by spaces
+                                }
+                            }
+                            System.out.print("\n$ " + currentInput);
+                            System.out.flush();
+                            tabCount = 0;
+                        }
                     }
-                    // Note: If matches.size() > 1, do nothing for this stage (handled in subsequent stages)
-                    
                 } else if (code == 127 || c == '\b') {
-                    // Gracefully support backspaces in raw terminal mode
+                    tabCount = 0; // Reset tab count
                     if (inputBuilder.length() > 0) {
                         inputBuilder.deleteCharAt(inputBuilder.length() - 1);
                         System.out.print("\b \b");
                         System.out.flush();
                     }
                 } else {
-                    // Manually echo regular characters back to stdout since local echo is disabled
+                    tabCount = 0; // Reset tab count
                     inputBuilder.append(c);
                     System.out.print(c);
                     System.out.flush();
