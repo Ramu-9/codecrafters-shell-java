@@ -43,17 +43,40 @@ public class Main {
                     System.out.flush();
                 } else if (c == '\t') {
                     String currentInput = inputBuilder.toString();
-                    
-                    // Find matching builtins based on the current input prefix
                     List<String> matches = new ArrayList<>();
+                    
+                    // 1. Check matching builtins based on the current input prefix
                     for (String builtin : BUILTINS) {
                         if (builtin.startsWith(currentInput)) {
                             matches.add(builtin);
                         }
                     }
                     
-                    // If exactly one match is found, autocomplete it with a trailing space
+                    // 2. Scan PATH directories for matching external executables
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null && !pathEnv.isEmpty()) {
+                        String[] directories = pathEnv.split(":");
+                        for (String dirPath : directories) {
+                            File dir = new File(dirPath);
+                            if (dir.exists() && dir.isDirectory()) {
+                                File[] files = dir.listFiles();
+                                if (files != null) {
+                                    for (File file : files) {
+                                        if (file.isFile() && file.canExecute()) {
+                                            String name = file.getName();
+                                            if (name.startsWith(currentInput) && !matches.contains(name)) {
+                                                matches.add(name);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 3. Perform the completion actions
                     if (matches.size() == 1) {
+                        // If exactly one match is found (builtin or executable), autocomplete it with a space
                         String completion = matches.get(0).substring(currentInput.length()) + " ";
                         inputBuilder.append(completion);
                         System.out.print(completion);
@@ -63,6 +86,8 @@ public class Main {
                         System.out.print("\u0007");
                         System.out.flush();
                     }
+                    // Note: If matches.size() > 1, do nothing for this stage (handled in subsequent stages)
+                    
                 } else if (code == 127 || c == '\b') {
                     // Gracefully support backspaces in raw terminal mode
                     if (inputBuilder.length() > 0) {
@@ -89,7 +114,7 @@ public class Main {
         List<String> tokens = parseArguments(input);
         if (tokens.isEmpty()) return;
 
-        // 1. Detect and Extract Redirection & Append Operators
+        // Detect and Extract Redirection & Append Operators
         String redirectFile = null;
         boolean isRedirect = false;
         boolean isAppend = false;
@@ -142,7 +167,7 @@ public class Main {
         if (tokens.isEmpty()) return;
         String command = tokens.get(0);
         
-        // 2. Set up dynamic output routing streams for Builtins
+        // Set up dynamic output routing streams for Builtins
         PrintStream outStream = System.out;
         PrintStream errStream = System.err;
         FileOutputStream fosOut = null;
@@ -183,7 +208,7 @@ public class Main {
         }
 
         try {
-            // 3. Handle Builtins
+            // Handle Builtins
             if (command.equals("exit")) {
                 if (tokens.size() > 1 && tokens.get(1).equals("0")) {
                     System.exit(0);
@@ -235,7 +260,7 @@ public class Main {
                     errStream.println("cd: " + targetPath + ": No such file or directory");
                 }
             } else {
-                // 4. Handle External Commands
+                // Handle External Commands
                 String commandPath = null;
                 if (command.contains("/")) {
                     File file = new File(command);
