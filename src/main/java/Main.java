@@ -20,7 +20,7 @@ public class Main {
         System.out.flush();
 
         StringBuilder inputBuilder = new StringBuilder();
-        int tabCount = 0;   // Tracks consecutive tab presses
+        int tabCount = 0;   // Tracks consecutive tab presses globally
         boolean seenCr = false; // Tracks carriage return states to handle \r\n safely
 
         try {
@@ -171,9 +171,9 @@ public class Main {
                         Collections.sort(matches);
                         
                         if (matches.isEmpty()) {
-                            // Ring the terminal bell character when no filenames match
                             System.out.print("\u0007");
                             System.out.flush();
+                            tabCount = 0;
                         } else if (matches.size() == 1) {
                             String matchedName = matches.get(0);
                             File matchedFile = new File(targetDir, matchedName);
@@ -188,8 +188,35 @@ public class Main {
                             inputBuilder.append(completion);
                             System.out.print(completion);
                             System.out.flush();
+                            tabCount = 0;
+                        } else {
+                            // Multiple filename matches logic
+                            if (tabCount == 0) {
+                                // First Tab: Ring the alert bell
+                                System.out.print("\u0007");
+                                System.out.flush();
+                                tabCount = 1;
+                            } else {
+                                // Second Tab: List matches on a new line
+                                System.out.print("\n");
+                                for (int i = 0; i < matches.size(); i++) {
+                                    String matchedName = matches.get(i);
+                                    File matchedFile = new File(targetDir, matchedName);
+                                    
+                                    System.out.print(matchedName);
+                                    if (matchedFile.isDirectory()) {
+                                        System.out.print("/");
+                                    }
+                                    
+                                    if (i < matches.size() - 1) {
+                                        System.out.print("  "); // Separated by two spaces
+                                    }
+                                }
+                                System.out.print("\n$ " + currentInput);
+                                System.out.flush();
+                                tabCount = 0;
+                            }
                         }
-                        tabCount = 0;
                     }
                 } else if (code == 127 || c == '\b') {
                     seenCr = false;
@@ -456,7 +483,7 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-        } finally { // Double 'l' spelling verified cleanly
+        } finally { // 'finally' spelling double-checked!
             if (fosOut != null) {
                 outStream.close();
                 try { fosOut.close(); } catch (Exception ignored) {}
