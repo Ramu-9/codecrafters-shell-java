@@ -1,4 +1,6 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -23,6 +25,37 @@ public class Main {
         return null;
     }
 
+    private static List<String> parseCommand(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+
+        boolean inSingleQuotes = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char ch = input.charAt(i);
+
+            if (ch == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                continue;
+            }
+
+            if (Character.isWhitespace(ch) && !inSingleQuotes) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(ch);
+            }
+        }
+
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+
+        return tokens;
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
 
@@ -33,14 +66,26 @@ public class Main {
 
             String command = sc.nextLine();
 
+            List<String> parts = parseCommand(command);
+
+            if (parts.isEmpty()) {
+                continue;
+            }
+
+            String cmd = parts.get(0);
+
             // exit
-            if (command.equals("exit")) {
+            if (cmd.equals("exit")) {
                 break;
             }
 
             // cd
-            if (command.startsWith("cd ")) {
-                String path = command.substring(3);
+            if (cmd.equals("cd")) {
+                if (parts.size() < 2) {
+                    continue;
+                }
+
+                String path = parts.get(1);
 
                 File dir;
 
@@ -64,35 +109,45 @@ public class Main {
             }
 
             // pwd
-            if (command.equals("pwd")) {
+            if (cmd.equals("pwd")) {
                 System.out.println(currentDirectory.getAbsolutePath());
                 continue;
             }
 
             // echo
-            if (command.startsWith("echo ")) {
-                System.out.println(command.substring(5));
+            if (cmd.equals("echo")) {
+                for (int i = 1; i < parts.size(); i++) {
+                    if (i > 1) {
+                        System.out.print(" ");
+                    }
+                    System.out.print(parts.get(i));
+                }
+                System.out.println();
                 continue;
             }
 
             // type
-            if (command.startsWith("type ")) {
-                String cmd = command.substring(5);
+            if (cmd.equals("type")) {
+                if (parts.size() < 2) {
+                    continue;
+                }
 
-                if (cmd.equals("echo")
-                        || cmd.equals("exit")
-                        || cmd.equals("type")
-                        || cmd.equals("pwd")
-                        || cmd.equals("cd")) {
+                String target = parts.get(1);
 
-                    System.out.println(cmd + " is a shell builtin");
+                if (target.equals("echo")
+                        || target.equals("exit")
+                        || target.equals("type")
+                        || target.equals("pwd")
+                        || target.equals("cd")) {
+
+                    System.out.println(target + " is a shell builtin");
                 } else {
-                    File executable = findExecutable(cmd);
+                    File executable = findExecutable(target);
 
                     if (executable != null) {
-                        System.out.println(cmd + " is " + executable.getAbsolutePath());
+                        System.out.println(target + " is " + executable.getAbsolutePath());
                     } else {
-                        System.out.println(cmd + ": not found");
+                        System.out.println(target + ": not found");
                     }
                 }
 
@@ -100,9 +155,7 @@ public class Main {
             }
 
             // external commands
-            String[] parts = command.split(" ");
-
-            File executable = findExecutable(parts[0]);
+            File executable = findExecutable(cmd);
 
             if (executable != null) {
                 ProcessBuilder pb = new ProcessBuilder(parts);
@@ -112,7 +165,7 @@ public class Main {
                 Process process = pb.start();
                 process.waitFor();
             } else {
-                System.out.println(parts[0] + ": command not found");
+                System.out.println(cmd + ": command not found");
             }
         }
 
