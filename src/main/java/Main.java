@@ -74,11 +74,32 @@ public class Main {
                 }
             } else {
                 // 2. Handle External Commands
-                String commandPath = getPath(command);
+                String commandPath = null;
+                if (command.contains("/")) {
+                    File file = new File(command);
+                    if (!file.isAbsolute()) {
+                        file = new File(currentWorkingDirectory, command);
+                    }
+                    if (file.exists() && file.isFile() && file.canExecute()) {
+                        commandPath = file.getAbsolutePath();
+                    }
+                } else {
+                    commandPath = getPath(command);
+                }
+
                 if (commandPath != null) {
                     try {
-                        tokens.set(0, commandPath);
-                        ProcessBuilder pb = new ProcessBuilder(tokens);
+                        ProcessBuilder pb;
+                        if (command.contains("/")) {
+                            // Explicit paths need the absolute route to run safely
+                            List<String> execTokens = new ArrayList<>(tokens);
+                            execTokens.set(0, commandPath);
+                            pb = new ProcessBuilder(execTokens);
+                        } else {
+                            // Standard commands use original tokens to preserve short command name in Arg #0
+                            pb = new ProcessBuilder(tokens);
+                        }
+                        
                         pb.directory(new File(currentWorkingDirectory));
                         pb.inheritIO();
                         Process process = pb.start();
@@ -125,22 +146,19 @@ public class Main {
                 isEscaped = false;
             } else if (c == '\\') {
                 if (inSingleQuotes) {
-                    // Inside single quotes, backslash is always a literal
                     currentToken.append(c);
                 } else if (inDoubleQuotes) {
-                    // Inside double quotes, ONLY escape if followed by ", \, $, or `
                     if (i + 1 < input.length()) {
                         char next = input.charAt(i + 1);
                         if (next == '"' || next == '\\' || next == '$' || next == '`') {
-                            isEscaped = true; // Trigger escape for the next character
+                            isEscaped = true;
                         } else {
-                            currentToken.append(c); // Treat backslash as a literal character
+                            currentToken.append(c);
                         }
                     } else {
                         currentToken.append(c);
                     }
                 } else {
-                    // Outside of any quotes, backslash always escapes the next character
                     isEscaped = true;
                 }
             } else if (c == '\'' && !inDoubleQuotes) {
