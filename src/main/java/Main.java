@@ -8,15 +8,38 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             if (!scanner.hasNextLine()) break;
-            String input = scanner.nextLine();
+            String input = scanner.nextLine().trim();
+            if (input.isEmpty()) continue;
             
             List<String> tokens = parseArguments(input);
-            // Process your tokens here...
-            System.out.println(tokens);
+            
+            if (tokens.isEmpty()) continue;
+            
+            String command = tokens.get(0);
+            
+            // Handle the echo command properly
+            if (command.equals("echo")) {
+                StringBuilder output = new StringBuilder();
+                for (int i = 1; i < tokens.size(); i++) {
+                    output.append(tokens.get(i));
+                    if (i < tokens.size() - 1) {
+                        output.append(" ");
+                    }
+                }
+                System.out.println(output.toString());
+            } else if (command.equals("exit")) {
+                // Assuming you have an exit command handling from previous stages
+                if (tokens.size() > 1 && tokens.get(1).equals("0")) {
+                    System.exit(0);
+                }
+                System.exit(0); 
+            } else {
+                // Fallback for other commands or handling invalid commands
+                System.out.println(command + ": command not found");
+            }
         }
     }
 
-    // Logic moved inside Main or defined as a non-public helper class
     public static List<String> parseArguments(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
@@ -29,12 +52,9 @@ public class Main {
             char c = input.charAt(i);
 
             if (isEscaped) {
-                // If previous char was \, treat current as literal
                 currentToken.append(c);
                 isEscaped = false;
             } else if (c == '\\' && !inSingleQuotes) {
-                // Set escape flag (outside quotes or in double quotes, 
-                // but strictly not in single quotes)
                 isEscaped = true;
             } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
