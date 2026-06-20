@@ -1,8 +1,22 @@
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
 
-public class ShellParser {
+public class Main {
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        while (true) {
+            System.out.print("$ ");
+            if (!scanner.hasNextLine()) break;
+            String input = scanner.nextLine();
+            
+            List<String> tokens = parseArguments(input);
+            // Process your tokens here...
+            System.out.println(tokens);
+        }
+    }
 
+    // Logic moved inside Main or defined as a non-public helper class
     public static List<String> parseArguments(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
@@ -15,42 +29,31 @@ public class ShellParser {
             char c = input.charAt(i);
 
             if (isEscaped) {
-                // If the previous char was a \, treat this char as a literal
+                // If previous char was \, treat current as literal
                 currentToken.append(c);
                 isEscaped = false;
             } else if (c == '\\' && !inSingleQuotes) {
-                // Set escape flag (unless inside single quotes where \ is literal)
+                // Set escape flag (outside quotes or in double quotes, 
+                // but strictly not in single quotes)
                 isEscaped = true;
             } else if (c == '\'' && !inDoubleQuotes) {
-                // Toggle single quote state
                 inSingleQuotes = !inSingleQuotes;
             } else if (c == '\"' && !inSingleQuotes) {
-                // Toggle double quote state
                 inDoubleQuotes = !inDoubleQuotes;
             } else if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
-                // Token delimiter: add current token to list if not empty
                 if (currentToken.length() > 0) {
                     args.add(currentToken.toString());
                     currentToken.setLength(0);
                 }
             } else {
-                // Regular character
                 currentToken.append(c);
             }
         }
 
-        // Add the last token if it exists
         if (currentToken.length() > 0) {
             args.add(currentToken.toString());
         }
 
         return args;
-    }
-
-    public static void main(String[] args) {
-        // Example test
-        String input = "echo multiple \\ \\ \\ \\ spaces";
-        List<String> tokens = parseArguments(input);
-        System.out.println(tokens);
     }
 }
