@@ -1,4 +1,5 @@
 import java.io.File;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -133,7 +134,47 @@ public class Main {
     private static void processAndExecute(String inputLine) {
         String input = inputLine.trim();
         if (input.isEmpty()) return;
+
+        // ---------- Pipeline handling ----------
+        if (input.contains("|")) {
+            // Split by pipe symbol, handling possible empty segments
+            String[] pipeSegments = input.split("\\|");
+            List<List<String>> commandLists = new ArrayList<>();
+            for (String seg : pipeSegments) {
+                String trimmed = seg.trim();
+                if (trimmed.isEmpty()) {
+                    System.out.println("syntax error: unexpected token `|'");
+                    return;
+                }
+                List<String> tokens = new ArrayList<>(Arrays.asList(trimmed.split("\\s+")));
+                commandLists.add(tokens);
+            }
+            
+            // Build ProcessBuilder list
+            List<ProcessBuilder> pbs = new ArrayList<>();
+            for (List<String> cmdTokens : commandLists) {
+                ProcessBuilder pb = new ProcessBuilder(cmdTokens);
+                pbs.add(pb);
+            }
+            
+            try {
+                List<Process> processes = ProcessBuilder.startPipeline(pbs);
+                // Wait for the last process to finish
+                processes.get(processes.size() - 1).waitFor();
+                // Handle remaining processes (discard IO, avoid hang)
+                for (int i = 0; i < processes.size() - 1; i++) {
+                    try {
+                        processes.get(i).waitFor();
+                    } catch (InterruptedException ignored) {}
+                }
+            } catch (IOException | InterruptedException e) {
+                System.out.println("pipeline error: " + e.getMessage());
+            }
+            return;
+        }
+        // -------------------------------------------
         
+        // Normal (non-pipe) execution
         List<String> tokens = new ArrayList<>(Arrays.asList(input.split("\\s+")));
         String command = tokens.get(0);
 
