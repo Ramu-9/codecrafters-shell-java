@@ -67,11 +67,35 @@ public class Main {
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
                     
-                    if (!inputLine.trim().isEmpty()) {
-                        historyList.add(inputLine);
+                    String expandedLine = inputLine;
+                    boolean isExpanded = false;
+                    
+                    if (inputLine.trim().equals("!!")) {
+                        if (!historyList.isEmpty()) {
+                            expandedLine = historyList.get(historyList.size() - 1);
+                            isExpanded = true;
+                        }
+                    } else if (inputLine.trim().startsWith("!") && inputLine.trim().length() > 1) {
+                        String numStr = inputLine.trim().substring(1);
+                        if (numStr.matches("\\d+")) {
+                            int idx = Integer.parseInt(numStr) - 1;
+                            if (idx >= 0 && idx < historyList.size()) {
+                                expandedLine = historyList.get(idx);
+                                isExpanded = true;
+                            }
+                        }
                     }
                     
-                    processAndExecute(inputLine);
+                    if (isExpanded) {
+                        System.out.println(expandedLine);
+                        System.out.flush();
+                    }
+                    
+                    if (!expandedLine.trim().isEmpty()) {
+                        historyList.add(expandedLine);
+                    }
+                    
+                    processAndExecute(expandedLine);
                     reapJobs(System.out, false);
                     
                     System.out.print("$ ");
@@ -87,11 +111,35 @@ public class Main {
                         String inputLine = inputBuilder.toString();
                         inputBuilder.setLength(0);
                         
-                        if (!inputLine.trim().isEmpty()) {
-                            historyList.add(inputLine);
+                        String expandedLine = inputLine;
+                        boolean isExpanded = false;
+                        
+                        if (inputLine.trim().equals("!!")) {
+                            if (!historyList.isEmpty()) {
+                                expandedLine = historyList.get(historyList.size() - 1);
+                                isExpanded = true;
+                            }
+                        } else if (inputLine.trim().startsWith("!") && inputLine.trim().length() > 1) {
+                            String numStr = inputLine.trim().substring(1);
+                            if (numStr.matches("\\d+")) {
+                                int idx = Integer.parseInt(numStr) - 1;
+                                if (idx >= 0 && idx < historyList.size()) {
+                                    expandedLine = historyList.get(idx);
+                                    isExpanded = true;
+                                }
+                            }
                         }
                         
-                        processAndExecute(inputLine);
+                        if (isExpanded) {
+                            System.out.println(expandedLine);
+                            System.out.flush();
+                        }
+                        
+                        if (!expandedLine.trim().isEmpty()) {
+                            historyList.add(expandedLine);
+                        }
+                        
+                        processAndExecute(expandedLine);
                         reapJobs(System.out, false);
                         
                         System.out.print("$ ");
@@ -177,7 +225,7 @@ public class Main {
                                     String completion = lcp.substring(argv2.length());
                                     inputBuilder.append(completion);
                                     System.out.print(completion);
-                                    System.out.flush();
+                                    System.flush();
                                     tabCount = 0;
                                     inputAdvanced = true;
                                 } else {
@@ -390,7 +438,6 @@ public class Main {
         }
     }
 
-    // RESTORED: Longest Common Prefix helper method
     private static String findLongestCommonPrefix(List<String> strings) {
         if (strings == null || strings.isEmpty()) {
             return "";
@@ -497,7 +544,15 @@ public class Main {
         } else if (command.equals("jobs")) {
             reapJobs(outStream, true);
         } else if (command.equals("history")) {
-            for (int i = 0; i < historyList.size(); i++) {
+            // Updated: handle numeric limit argument safely
+            int limit = historyList.size();
+            if (tokens.size() > 1) {
+                try {
+                    limit = Integer.parseInt(tokens.get(1));
+                } catch (NumberFormatException ignored) {}
+            }
+            int start = Math.max(0, historyList.size() - limit);
+            for (int i = start; i < historyList.size(); i++) {
                 outStream.println("  " + (i + 1) + " " + historyList.get(i));
             }
         } else if (command.equals("type")) {
