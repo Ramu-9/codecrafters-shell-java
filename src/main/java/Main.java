@@ -138,29 +138,28 @@ public class Main {
         inputBuilder.setLength(0);
     }
 
-    // ------------------------------------------------
-    //  Job marker helpers
-    // ------------------------------------------------
+    // Returns the most recently added job (current job)
     private static Job getCurrentJob() {
         if (activeJobs.isEmpty()) return null;
-        return activeJobs.get(activeJobs.size() - 1);    // most recent
+        return activeJobs.get(activeJobs.size() - 1);
     }
 
+    // Returns the second-most-recently added job (previous job)
     private static Job getPreviousJob() {
         if (activeJobs.size() < 2) return null;
-        return activeJobs.get(activeJobs.size() - 2);    // second most recent
+        return activeJobs.get(activeJobs.size() - 2);
     }
 
-    // Bash-like marker: '+' for current, '-' for previous, space for older
+    // Bash-style job marker: current job gets '+', previous job gets '-',
+    // any older job gets a blank space (to preserve column alignment).
     private static String markerFor(Job job, Job currentJob, Job previousJob) {
         if (job == currentJob) return "+";
         if (job == previousJob) return "-";
-        return " ";   // single space preserves column alignment
+        return " ";
     }
 
-    // Reaps finished background jobs, prints "Done" message, and removes them.
     private static void reapJobs(PrintStream out, boolean show) {
-        Job currentJob = getCurrentJob();
+        Job currentJob = getCurrentJob(); // snapshot before removal
         Job previousJob = getPreviousJob();
         Iterator<Job> iterator = activeJobs.iterator();
         while (iterator.hasNext()) {
@@ -168,7 +167,6 @@ public class Main {
             if (!job.process.isAlive()) {
                 if (show) {
                     String cmdForDisplay = job.command;
-                    // Remove trailing " &" for the Done message
                     if (cmdForDisplay.endsWith(" &")) {
                         cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
                     }
@@ -181,7 +179,6 @@ public class Main {
         }
     }
 
-    // Returns the smallest positive integer not currently used by an active job.
     private static int getNextJobId() {
         Set<Integer> usedIds = new HashSet<>();
         for (Job job : activeJobs) {
@@ -225,7 +222,6 @@ public class Main {
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     pbs.add(pb);
                 }
-                // Only the last process's output goes to the terminal
                 pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 List<Process> processes = ProcessBuilder.startPipeline(pbs);
                 if (background) {
@@ -245,7 +241,7 @@ public class Main {
         }
         // -------------------------------------------
 
-        // Normal command execution
+        // Normal command
         List<String> tokens = new ArrayList<>(Arrays.asList(execCommand.split("\\s+")));
         String command = tokens.get(0);
 
@@ -269,7 +265,6 @@ public class Main {
                         activeJobs.add(new Job(jobId, process, originalInput, "Running"));
                     } else {
                         pb.start().waitFor();
-                        // After foreground command finishes, reap any finished background jobs too
                         reapJobs(System.out, true);
                     }
                 } catch (Exception e) {
@@ -325,12 +320,25 @@ public class Main {
         } else if (command.equals("exit")) {
             System.exit(0);
         } else if (command.equals("jobs")) {
+            // Reflect each job's *current* live status without removing it
+            // from activeJobs here - actual reaping/notification happens via
+            // the normal reapJobs() call right after this command returns.
             Job currentJob = getCurrentJob();
             Job previousJob = getPreviousJob();
             for (Job job : activeJobs) {
                 String marker = markerFor(job, currentJob, previousJob);
+                String status;
+                String cmdForDisplay = job.command;
+                if (job.process.isAlive()) {
+                    status = "Running";
+                } else {
+                    status = "Done";
+                    if (cmdForDisplay.endsWith(" &")) {
+                        cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
+                    }
+                }
                 out.println(String.format("[%d]%s  %s                 %s",
-                        job.id, marker, job.status, job.command));
+                        job.id, marker, status, cmdForDisplay));
             }
         } else if (command.equals("fg")) {
             if (tokens.size() < 2) {
