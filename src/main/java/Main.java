@@ -65,6 +65,9 @@ public class Main {
                     
                     processAndExecute(inputLine);
                     
+                    // Automatic background job reaping before displaying the next prompt
+                    reapJobs(System.out, false);
+                    
                     System.out.print("$ ");
                     System.out.flush();
                 } else if (c == '\n') {
@@ -79,6 +82,9 @@ public class Main {
                         inputBuilder.setLength(0);
                         
                         processAndExecute(inputLine);
+                        
+                        // Automatic background job reaping before displaying the next prompt
+                        reapJobs(System.out, false);
                         
                         System.out.print("$ ");
                         System.out.flush();
@@ -399,6 +405,46 @@ public class Main {
         return prefix;
     }
 
+    private static void reapJobs(PrintStream outStream, boolean showAllBuiltin) {
+        // First, check status of all running jobs and flag finished ones
+        for (Job job : activeJobs) {
+            if (job.status.equals("Running") && !job.process.isAlive()) {
+                job.status = "Done";
+            }
+        }
+
+        List<Job> finishedJobs = new ArrayList<>();
+        for (int i = 0; i < activeJobs.size(); i++) {
+            Job job = activeJobs.get(i);
+
+            // Compute index markers (+ or -) before modifying the elements structure
+            String marker = " ";
+            if (i == activeJobs.size() - 1) {
+                marker = "+";
+            } else if (i == activeJobs.size() - 2) {
+                marker = "-";
+            }
+
+            if (showAllBuiltin) {
+                String cmdToShow = job.command;
+                if (job.status.equals("Running")) {
+                    cmdToShow += " &";
+                }
+                outStream.println("[" + job.id + "]" + marker + "  " + job.status + "                 " + cmdToShow);
+                if (job.status.equals("Done")) {
+                    finishedJobs.add(job);
+                }
+            } else {
+                // Pre-prompt automatic hook point: print and schedule eviction only if status is Done
+                if (job.status.equals("Done")) {
+                    outStream.println("[" + job.id + "]" + marker + "  " + job.status + "                 " + job.command);
+                    finishedJobs.add(job);
+                }
+            }
+        }
+        activeJobs.removeAll(finishedJobs);
+    }
+
     private static void processAndExecute(String inputLine) {
         String input = inputLine.trim();
         if (input.isEmpty()) return;
@@ -542,34 +588,7 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                List<Job> finishedJobs = new ArrayList<>();
-                for (int i = 0; i < activeJobs.size(); i++) {
-                    Job job = activeJobs.get(i);
-                    if (job.status.equals("Running") && !job.process.isAlive()) {
-                        job.status = "Done";
-                    }
-
-                    // Dynamically calculate markers based on remaining active background array offsets
-                    String marker = " ";
-                    if (i == activeJobs.size() - 1) {
-                        marker = "+";
-                    } else if (i == activeJobs.size() - 2) {
-                        marker = "-";
-                    }
-
-                    String cmdToShow = job.command;
-                    if (job.status.equals("Running")) {
-                        cmdToShow += " &";
-                    }
-
-                    // Always format with exactly 17 spaces following status text per spec standard layout
-                    outStream.println("[" + job.id + "]" + marker + "  " + job.status + "                 " + cmdToShow);
-                    
-                    if (job.status.equals("Done")) {
-                        finishedJobs.add(job);
-                    }
-                }
-                activeJobs.removeAll(finishedJobs);
+                reapJobs(outStream, true);
             } else if (command.equals("fg")) {
                 Job targetJob = null;
                 if (tokens.size() > 1) {
@@ -589,7 +608,6 @@ public class Main {
                         }
                     } catch (NumberFormatException ignored) {}
                 } else {
-                    // Bring current job (+) back to foreground execution
                     if (!activeJobs.isEmpty()) {
                         targetJob = activeJobs.get(activeJobs.size() - 1);
                     }
