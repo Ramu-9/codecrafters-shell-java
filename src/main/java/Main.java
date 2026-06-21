@@ -340,6 +340,19 @@ public class Main {
                         }
                     }
                 }
+            } else if (tokens.get(1).equals("-r")) {
+                if (tokens.size() < 3) {
+                    completionSpecs.clear();
+                } else {
+                    for (int i = 2; i < tokens.size(); i++) {
+                        String target = tokens.get(i);
+                        if (completionSpecs.containsKey(target)) {
+                            completionSpecs.remove(target);
+                        } else {
+                            err.println("complete: " + target + ": no completion specification");
+                        }
+                    }
+                }
             } else {
                 // Registration form: complete [options...] name
                 String target = tokens.get(tokens.size() - 1);
