@@ -152,8 +152,9 @@ public class Main {
                     if (cmdForDisplay.endsWith(" &")) {
                         cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
                     }
-                    // 17 spaces between status and command (matches bash-like output)
-                    out.println(String.format("[%d]+  %s                 %s", job.id, "Done", cmdForDisplay));
+                    String marker = (job.id == 1) ? "-" : "+";
+                    out.println(String.format("[%d]%s  %s                 %s",
+                            job.id, marker, "Done", cmdForDisplay));
                 }
                 iterator.remove();
             }
@@ -318,8 +319,9 @@ public class Main {
             System.exit(0);
         } else if (command.equals("jobs")) {
             for (Job job : activeJobs) {
-                // 17 spaces between status and command (matches bash-like output)
-                out.println(String.format("[%d]+  %s                 %s", job.id, job.status, job.command));
+                String marker = (job.id == 1) ? "-" : "+";
+                out.println(String.format("[%d]%s  %s                 %s",
+                        job.id, marker, job.status, job.command));
             }
         } else if (command.equals("fg")) {
             if (tokens.size() < 2) {
