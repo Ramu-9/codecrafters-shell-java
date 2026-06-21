@@ -13,6 +13,7 @@ public class Main {
     private static final Map<String, String> completionSpecs = new HashMap<>();
     private static final List<Job> activeJobs = new ArrayList<>();
     private static final List<String> historyList = new ArrayList<>();
+    private static int historyIndex = -1;
 
     static class Job {
         int id;
@@ -43,12 +44,28 @@ public class Main {
                 int code = System.in.read();
                 if (code == -1) break;
 
+                // Handle escape sequences (arrow keys, etc.)
+                if (code == 27) { // ESC character
+                    int code2 = System.in.read();
+                    if (code2 == 91) { // '[' character
+                        int code3 = System.in.read();
+                        if (code3 == 65) { // UP ARROW
+                            handleUpArrow(inputBuilder);
+                        } else if (code3 == 66) { // DOWN ARROW
+                            handleDownArrow(inputBuilder);
+                        }
+                        // Ignore other escape sequences for now
+                    }
+                    continue;
+                }
+
                 if (code == '\r' || code == '\n') {
                     System.out.print("\n");
                     System.out.flush();
                     
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
+                    historyIndex = -1; // Reset history navigation
                     
                     if (!inputLine.trim().isEmpty()) {
                         historyList.add(inputLine.trim());
@@ -72,6 +89,50 @@ public class Main {
                 }
             }
         } catch (Exception e) { e.printStackTrace(); }
+    }
+
+    private static void handleUpArrow(StringBuilder inputBuilder) {
+        if (historyList.isEmpty()) return;
+        
+        // If not currently navigating history, start from the end
+        if (historyIndex == -1) {
+            historyIndex = historyList.size() - 1;
+        } else if (historyIndex > 0) {
+            historyIndex--;
+        }
+        
+        // Clear current line and show the history command
+        clearCurrentLine(inputBuilder);
+        String historyCommand = historyList.get(historyIndex);
+        inputBuilder.append(historyCommand);
+        System.out.print(historyCommand);
+        System.out.flush();
+    }
+
+    private static void handleDownArrow(StringBuilder inputBuilder) {
+        if (historyList.isEmpty() || historyIndex == -1) return;
+        
+        if (historyIndex < historyList.size() - 1) {
+            historyIndex++;
+            clearCurrentLine(inputBuilder);
+            String historyCommand = historyList.get(historyIndex);
+            inputBuilder.append(historyCommand);
+            System.out.print(historyCommand);
+        } else {
+            // Past the end of history, clear the line
+            historyIndex = -1;
+            clearCurrentLine(inputBuilder);
+        }
+        System.out.flush();
+    }
+
+    private static void clearCurrentLine(StringBuilder inputBuilder) {
+        // Clear the displayed line
+        int len = inputBuilder.length();
+        for (int i = 0; i < len; i++) {
+            System.out.print("\b \b");
+        }
+        inputBuilder.setLength(0);
     }
 
     private static void processAndExecute(String inputLine) {
@@ -115,7 +176,6 @@ public class Main {
             }
             int start = Math.max(0, historyList.size() - limit);
             for (int i = start; i < historyList.size(); i++) {
-                // FIXED: Use String.format("%5d", ...) to ensure leading spaces match expected output
                 out.println(String.format("%5d %s", (i + 1), historyList.get(i)));
             }
         } else if (command.equals("cd")) {
