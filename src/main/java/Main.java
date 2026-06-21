@@ -44,17 +44,16 @@ public class Main {
                 int code = System.in.read();
                 if (code == -1) break;
 
-                // Handle escape sequences (arrow keys, etc.)
-                if (code == 27) { // ESC character
+                // Handle escape sequences (arrow keys)
+                if (code == 27) { // ESC
                     int code2 = System.in.read();
-                    if (code2 == 91) { // '[' character
+                    if (code2 == 91) { // '['
                         int code3 = System.in.read();
                         if (code3 == 65) { // UP ARROW
                             handleUpArrow(inputBuilder);
                         } else if (code3 == 66) { // DOWN ARROW
                             handleDownArrow(inputBuilder);
                         }
-                        // Ignore other escape sequences for now
                     }
                     continue;
                 }
@@ -94,14 +93,12 @@ public class Main {
     private static void handleUpArrow(StringBuilder inputBuilder) {
         if (historyList.isEmpty()) return;
         
-        // If not currently navigating history, start from the end
         if (historyIndex == -1) {
             historyIndex = historyList.size() - 1;
         } else if (historyIndex > 0) {
             historyIndex--;
         }
         
-        // Clear current line and show the history command
         clearCurrentLine(inputBuilder);
         String historyCommand = historyList.get(historyIndex);
         inputBuilder.append(historyCommand);
@@ -119,7 +116,6 @@ public class Main {
             inputBuilder.append(historyCommand);
             System.out.print(historyCommand);
         } else {
-            // Past the end of history, clear the line
             historyIndex = -1;
             clearCurrentLine(inputBuilder);
         }
@@ -127,7 +123,6 @@ public class Main {
     }
 
     private static void clearCurrentLine(StringBuilder inputBuilder) {
-        // Clear the displayed line
         int len = inputBuilder.length();
         for (int i = 0; i < len; i++) {
             System.out.print("\b \b");
@@ -139,7 +134,6 @@ public class Main {
         String input = inputLine.trim();
         if (input.isEmpty()) return;
         
-        // Split input into tokens correctly
         List<String> tokens = new ArrayList<>(Arrays.asList(input.split("\\s+")));
         String command = tokens.get(0);
 
@@ -186,6 +180,19 @@ public class Main {
                 try { currentWorkingDirectory = dir.getCanonicalPath(); } catch (Exception ignored) {}
             } else {
                 err.println("cd: " + path + ": No such file or directory");
+            }
+        } else if (command.equals("type")) {
+            if (tokens.size() < 2) return;
+            String target = tokens.get(1);
+            if (BUILTINS.contains(target)) {
+                out.println(target + " is a shell builtin");
+            } else {
+                String path = getPath(target);
+                if (path != null) {
+                    out.println(target + " is " + path);
+                } else {
+                    out.println(target + ": not found");
+                }
             }
         }
     }
