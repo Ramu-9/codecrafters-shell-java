@@ -12,7 +12,6 @@ import java.util.Map;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    // Added "jobs" to the registered builtins list
     private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs");
     
     // Static map to store registered completion specifications (command -> completerPath)
@@ -389,6 +388,14 @@ public class Main {
         List<String> tokens = parseArguments(input);
         if (tokens.isEmpty()) return;
 
+        // 1. Detect and Extract Background Execution Token (&)
+        boolean isBackground = false;
+        if (tokens.get(tokens.size() - 1).equals("&")) {
+            isBackground = true;
+            tokens.remove(tokens.size() - 1);
+        }
+        if (tokens.isEmpty()) return;
+
         // Detect and Extract Redirection & Append Operators
         String redirectFile = null;
         boolean isRedirect = false;
@@ -517,7 +524,7 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                // Placeholder: Empty implementation for this stage as required
+                // Placeholder for background jobs extension tracking
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
@@ -620,7 +627,13 @@ public class Main {
                         }
                         
                         Process process = pb.start();
-                        process.waitFor();
+                        
+                        // Background Job execution condition layout
+                        if (isBackground) {
+                            System.out.println("[1] " + process.pid());
+                        } else {
+                            process.waitFor();
+                        }
                     } catch (Exception e) {
                         System.out.println(command + ": command not found");
                     }
