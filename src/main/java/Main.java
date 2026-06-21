@@ -225,7 +225,7 @@ public class Main {
                                     String completion = lcp.substring(argv2.length());
                                     inputBuilder.append(completion);
                                     System.out.print(completion);
-                                    System.flush();
+                                    System.out.flush();
                                     tabCount = 0;
                                     inputAdvanced = true;
                                 } else {
@@ -544,7 +544,6 @@ public class Main {
         } else if (command.equals("jobs")) {
             reapJobs(outStream, true);
         } else if (command.equals("history")) {
-            // Updated: handle numeric limit argument safely
             int limit = historyList.size();
             if (tokens.size() > 1) {
                 try {
@@ -842,6 +841,7 @@ public class Main {
                                 activeJobs.add(job);
                                 
                                 System.out.println("[" + job.id + "] " + process.pid());
+                                // FIXED: Replaced System.flush() with System.out.flush()
                                 System.out.flush();
                             } else {
                                 process.waitFor();
