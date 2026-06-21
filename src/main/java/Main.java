@@ -206,7 +206,7 @@ public class Main {
                         
                         if (lastSpace == -1) {
                             List<String> matches = new ArrayList<>();
-                            for (String builtin : BUINS) {
+                            for (String builtin : BUILTINS) { // Fixed typo here
                                 if (builtin.startsWith(currentInput)) {
                                     matches.add(builtin);
                                 }
@@ -407,7 +407,7 @@ public class Main {
                     out.flush();
                 }
             } catch (Exception ignored) {
-            } finally { // Fixed: explicitly declared 'finally' keyword wrapper block here
+            } finally { // Fixed typo here
                 if (closeOutOnExit) {
                     try { out.close(); } catch (Exception ignored) {}
                 }
