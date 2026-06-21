@@ -16,13 +16,15 @@ import java.util.Map;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs", "fg");
+    // Added "history" to the shell builtins
+    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs", "fg", "history");
     
     // Static map to store registered completion specifications (command -> completerPath)
     private static final Map<String, String> completionSpecs = new HashMap<>();
 
-    // Static structures to keep track of background jobs
+    // Static structures to keep track of background jobs and command history
     private static final List<Job> activeJobs = new ArrayList<>();
+    private static final List<String> historyList = new ArrayList<>();
 
     static class Job {
         int id;
@@ -66,6 +68,11 @@ public class Main {
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
                     
+                    // Track non-empty execution strings inside our history list
+                    if (!inputLine.trim().isEmpty()) {
+                        historyList.add(inputLine);
+                    }
+                    
                     processAndExecute(inputLine);
                     reapJobs(System.out, false);
                     
@@ -81,6 +88,10 @@ public class Main {
                         
                         String inputLine = inputBuilder.toString();
                         inputBuilder.setLength(0);
+                        
+                        if (!inputLine.trim().isEmpty()) {
+                            historyList.add(inputLine);
+                        }
                         
                         processAndExecute(inputLine);
                         reapJobs(System.out, false);
@@ -206,7 +217,7 @@ public class Main {
                         
                         if (lastSpace == -1) {
                             List<String> matches = new ArrayList<>();
-                            for (String builtin : BUILTINS) { // Fixed typo here
+                            for (String builtin : BUILTINS) {
                                 if (builtin.startsWith(currentInput)) {
                                     matches.add(builtin);
                                 }
@@ -381,22 +392,6 @@ public class Main {
         }
     }
 
-    private static String findLongestCommonPrefix(List<String> strings) {
-        if (strings == null || strings.isEmpty()) {
-            return "";
-        }
-        String prefix = strings.get(0);
-        for (int i = 1; i < strings.size(); i++) {
-            while (strings.get(i).indexOf(prefix) != 0) {
-                prefix = prefix.substring(0, prefix.length() - 1);
-                if (prefix.isEmpty()) {
-                    return "";
-                }
-            }
-        }
-        return prefix;
-    }
-
     private static void copyStreamAsync(InputStream in, OutputStream out, boolean closeOutOnExit) {
         Thread t = new Thread(() -> {
             try {
@@ -407,7 +402,7 @@ public class Main {
                     out.flush();
                 }
             } catch (Exception ignored) {
-            } finally { // Fixed typo here
+            } finally { 
                 if (closeOutOnExit) {
                     try { out.close(); } catch (Exception ignored) {}
                 }
@@ -486,6 +481,11 @@ public class Main {
             }
         } else if (command.equals("jobs")) {
             reapJobs(outStream, true);
+        } else if (command.equals("history")) {
+            // Format layout showing tracked items with two leading spaces
+            for (int i = 0; i < historyList.size(); i++) {
+                outStream.println("  " + (i + 1) + " " + historyList.get(i));
+            }
         } else if (command.equals("type")) {
             if (tokens.size() > 1) {
                 String targetCmd = tokens.get(1);
