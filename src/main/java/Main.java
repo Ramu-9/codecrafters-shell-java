@@ -23,7 +23,7 @@ public class Main {
     static class Job {
         int id;
         Process process;
-        String command;
+        String command;   // stored exactly as typed (with & if background)
         String status;
 
         Job(int id, Process process, String command, String status) {
@@ -140,14 +140,20 @@ public class Main {
         inputBuilder.setLength(0);
     }
 
-    // Reaps finished background jobs, prints "Done" message, and removes them.
+    // Reaps finished background jobs, prints "Done" message (without trailing &), and removes them.
     private static void reapJobs(PrintStream out, boolean show) {
         Iterator<Job> iterator = activeJobs.iterator();
         while (iterator.hasNext()) {
             Job job = iterator.next();
             if (!job.process.isAlive()) {
                 if (show) {
-                    out.println("[" + job.id + "]+  Done                 " + job.command);
+                    String cmdForDisplay = job.command;
+                    // Remove trailing " &" if present for the Done message
+                    if (cmdForDisplay.endsWith(" &")) {
+                        cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
+                    }
+                    // 17 spaces between status and command (matches bash-like output)
+                    out.println(String.format("[%d]+  %s                 %s", job.id, "Done", cmdForDisplay));
                 }
                 iterator.remove();
             }
@@ -168,27 +174,26 @@ public class Main {
     }
 
     private static void processAndExecute(String inputLine) {
-        // Store the raw input for background job display (without trailing &)
-        String rawInput = inputLine.trim();
-        if (rawInput.isEmpty()) return;
+        // Save original input line (with trailing & if present) for job display
+        String originalInput = inputLine.trim();
+        if (originalInput.isEmpty()) return;
 
         // Check for background execution
         boolean background = false;
-        if (rawInput.endsWith("&")) {
+        String execCommand = originalInput;  // command to execute (without &)
+        if (originalInput.endsWith("&")) {
             background = true;
-            rawInput = rawInput.substring(0, rawInput.length() - 1).trim();
-            if (rawInput.isEmpty()) {
+            execCommand = originalInput.substring(0, originalInput.length() - 1).trim();
+            if (execCommand.isEmpty()) {
                 System.out.println("syntax error: unexpected token `&'");
                 return;
             }
         }
 
-        final String commandForJob = rawInput; // the command string without &
-
         // ---------- Pipeline handling ----------
-        if (rawInput.contains("|")) {
+        if (execCommand.contains("|")) {
             try {
-                String[] pipeSegments = rawInput.split("\\|");
+                String[] pipeSegments = execCommand.split("\\|");
 
                 List<ProcessBuilder> pbs = new ArrayList<>();
 
@@ -208,7 +213,7 @@ public class Main {
                     pbs.add(pb);
                 }
 
-                // Only the last process's output goes to the terminal (even in background)
+                // Only the last process's output goes to the terminal
                 pbs.get(pbs.size() - 1)
                         .redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
@@ -218,7 +223,7 @@ public class Main {
                     int jobId = getNextJobId();
                     Process firstProcess = processes.get(0);
                     System.out.println("[" + jobId + "] " + firstProcess.pid());
-                    activeJobs.add(new Job(jobId, firstProcess, commandForJob, "Running"));
+                    activeJobs.add(new Job(jobId, firstProcess, originalInput, "Running"));
                 } else {
                     // Foreground: wait for all to finish
                     for (Process p : processes) {
@@ -233,7 +238,7 @@ public class Main {
         // -------------------------------------------
 
         // Normal (non-pipe) command execution
-        List<String> tokens = new ArrayList<>(Arrays.asList(rawInput.split("\\s+")));
+        List<String> tokens = new ArrayList<>(Arrays.asList(execCommand.split("\\s+")));
         String command = tokens.get(0);
 
         if (BUILTINS.contains(command)) {
@@ -253,7 +258,7 @@ public class Main {
                         Process process = pb.start();
                         int jobId = getNextJobId();
                         System.out.println("[" + jobId + "] " + process.pid());
-                        activeJobs.add(new Job(jobId, process, commandForJob, "Running"));
+                        activeJobs.add(new Job(jobId, process, originalInput, "Running"));
                     } else {
                         pb.start().waitFor();
                         // After foreground command finishes, reap any finished background jobs too
@@ -313,7 +318,8 @@ public class Main {
             System.exit(0);
         } else if (command.equals("jobs")) {
             for (Job job : activeJobs) {
-                out.println("[" + job.id + "] " + job.status + "   " + job.command);
+                // 17 spaces between status and command (matches bash-like output)
+                out.println(String.format("[%d]+  %s                 %s", job.id, job.status, job.command));
             }
         } else if (command.equals("fg")) {
             if (tokens.size() < 2) {
