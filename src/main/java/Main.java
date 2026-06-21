@@ -168,24 +168,27 @@ public class Main {
     }
 
     private static void processAndExecute(String inputLine) {
-        String input = inputLine.trim();
-        if (input.isEmpty()) return;
+        // Store the raw input for background job display (without trailing &)
+        String rawInput = inputLine.trim();
+        if (rawInput.isEmpty()) return;
 
         // Check for background execution
         boolean background = false;
-        if (input.endsWith("&")) {
+        if (rawInput.endsWith("&")) {
             background = true;
-            input = input.substring(0, input.length() - 1).trim();
-            if (input.isEmpty()) {
+            rawInput = rawInput.substring(0, rawInput.length() - 1).trim();
+            if (rawInput.isEmpty()) {
                 System.out.println("syntax error: unexpected token `&'");
                 return;
             }
         }
 
+        final String commandForJob = rawInput; // the command string without &
+
         // ---------- Pipeline handling ----------
-        if (input.contains("|")) {
+        if (rawInput.contains("|")) {
             try {
-                String[] pipeSegments = input.split("\\|");
+                String[] pipeSegments = rawInput.split("\\|");
 
                 List<ProcessBuilder> pbs = new ArrayList<>();
 
@@ -215,7 +218,7 @@ public class Main {
                     int jobId = getNextJobId();
                     Process firstProcess = processes.get(0);
                     System.out.println("[" + jobId + "] " + firstProcess.pid());
-                    activeJobs.add(new Job(jobId, firstProcess, inputLine, "Running"));
+                    activeJobs.add(new Job(jobId, firstProcess, commandForJob, "Running"));
                 } else {
                     // Foreground: wait for all to finish
                     for (Process p : processes) {
@@ -230,7 +233,7 @@ public class Main {
         // -------------------------------------------
 
         // Normal (non-pipe) command execution
-        List<String> tokens = new ArrayList<>(Arrays.asList(input.split("\\s+")));
+        List<String> tokens = new ArrayList<>(Arrays.asList(rawInput.split("\\s+")));
         String command = tokens.get(0);
 
         if (BUILTINS.contains(command)) {
@@ -250,7 +253,7 @@ public class Main {
                         Process process = pb.start();
                         int jobId = getNextJobId();
                         System.out.println("[" + jobId + "] " + process.pid());
-                        activeJobs.add(new Job(jobId, process, inputLine, "Running"));
+                        activeJobs.add(new Job(jobId, process, commandForJob, "Running"));
                     } else {
                         pb.start().waitFor();
                         // After foreground command finishes, reap any finished background jobs too
