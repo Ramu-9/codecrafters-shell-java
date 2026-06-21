@@ -319,6 +319,33 @@ public class Main {
             }
         } else if (command.equals("exit")) {
             System.exit(0);
+        } else if (command.equals("complete")) {
+            if (tokens.size() < 2) {
+                err.println("complete: usage: complete [-pr] [-F function] [name ...]");
+                return;
+            }
+            if (tokens.get(1).equals("-p")) {
+                if (tokens.size() < 3) {
+                    for (Map.Entry<String, String> entry : completionSpecs.entrySet()) {
+                        out.println("complete " + entry.getValue() + " " + entry.getKey());
+                    }
+                } else {
+                    for (int i = 2; i < tokens.size(); i++) {
+                        String target = tokens.get(i);
+                        String spec = completionSpecs.get(target);
+                        if (spec != null) {
+                            out.println("complete " + spec + " " + target);
+                        } else {
+                            err.println("complete: " + target + ": no completion specification");
+                        }
+                    }
+                }
+            } else {
+                // Registration form: complete [options...] name
+                String target = tokens.get(tokens.size() - 1);
+                String spec = String.join(" ", tokens.subList(1, tokens.size() - 1));
+                completionSpecs.put(target, spec);
+            }
         } else if (command.equals("jobs")) {
             // Reflect each job's *current* live status; any job that has
             // actually finished is reported here as Done AND removed right
