@@ -320,11 +320,13 @@ public class Main {
         } else if (command.equals("exit")) {
             System.exit(0);
         } else if (command.equals("jobs")) {
-            // Reflect each job's *current* live status without removing it
-            // from activeJobs here - actual reaping/notification happens via
-            // the normal reapJobs() call right after this command returns.
+            // Reflect each job's *current* live status; any job that has
+            // actually finished is reported here as Done AND removed right
+            // away, so the automatic reapJobs() call right after this
+            // command doesn't print a duplicate notification for it.
             Job currentJob = getCurrentJob();
             Job previousJob = getPreviousJob();
+            List<Job> finishedJobs = new ArrayList<>();
             for (Job job : activeJobs) {
                 String marker = markerFor(job, currentJob, previousJob);
                 String status;
@@ -336,10 +338,12 @@ public class Main {
                     if (cmdForDisplay.endsWith(" &")) {
                         cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
                     }
+                    finishedJobs.add(job);
                 }
                 out.println(String.format("[%d]%s  %s                 %s",
                         job.id, marker, status, cmdForDisplay));
             }
+            activeJobs.removeAll(finishedJobs);
         } else if (command.equals("fg")) {
             if (tokens.size() < 2) {
                 err.println("fg: usage: fg %<jobid>");
