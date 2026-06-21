@@ -137,7 +137,7 @@ public class Main {
 
         // ---------- Pipeline handling ----------
         if (input.contains("|")) {
-            // Split by pipe symbol, handling possible empty segments
+            // Split by pipe symbol, discarding empty segments (should not happen)
             String[] pipeSegments = input.split("\\|");
             List<List<String>> commandLists = new ArrayList<>();
             for (String seg : pipeSegments) {
@@ -156,12 +156,15 @@ public class Main {
                 ProcessBuilder pb = new ProcessBuilder(cmdTokens);
                 pbs.add(pb);
             }
+
+            // The final command's output must go to the terminal (inherit)
+            pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
             
             try {
                 List<Process> processes = ProcessBuilder.startPipeline(pbs);
                 // Wait for the last process to finish
                 processes.get(processes.size() - 1).waitFor();
-                // Handle remaining processes (discard IO, avoid hang)
+                // Clean up remaining processes
                 for (int i = 0; i < processes.size() - 1; i++) {
                     try {
                         processes.get(i).waitFor();
@@ -174,7 +177,7 @@ public class Main {
         }
         // -------------------------------------------
         
-        // Normal (non-pipe) execution
+        // Normal (non-pipe) command execution
         List<String> tokens = new ArrayList<>(Arrays.asList(input.split("\\s+")));
         String command = tokens.get(0);
 
