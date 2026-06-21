@@ -98,7 +98,7 @@ public class Main {
                                     argv3 = typedWords[typedWords.length - 1];
                                 } else {
                                     argv2 = typedWords[typedWords.length - 1];
-                                    if (typedWords.length >= 2) { // Fixed: safely extract previous token when length is 2
+                                    if (typedWords.length >= 2) {
                                         argv3 = typedWords[typedWords.length - 2];
                                     }
                                 }
@@ -164,7 +164,7 @@ public class Main {
                                         for (int i = 0; i < scriptMatches.size(); i++) {
                                             System.out.print(scriptMatches.get(i));
                                             if (i < scriptMatches.size() - 1) {
-                                                System.out.print("  "); // Separated by spaces
+                                                System.out.print("  ");
                                             }
                                         }
                                         System.out.print("\n$ " + currentInput);
@@ -508,6 +508,10 @@ public class Main {
                     } else {
                         outStream.println("complete: " + targetCmd + ": no completion specification");
                     }
+                } else if (tokens.size() > 2 && tokens.get(1).equals("-r")) {
+                    // Unregister option handling
+                    String targetCmd = tokens.get(2);
+                    completionSpecs.remove(targetCmd);
                 } else if (tokens.size() > 3 && tokens.get(1).equals("-C")) {
                     String path = tokens.get(2);
                     String targetCmd = tokens.get(3);
