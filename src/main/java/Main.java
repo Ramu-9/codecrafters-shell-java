@@ -12,7 +12,8 @@ import java.util.Map;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete");
+    // Added "jobs" to the registered builtins list
+    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs");
     
     // Static map to store registered completion specifications (command -> completerPath)
     private static final Map<String, String> completionSpecs = new HashMap<>();
@@ -145,7 +146,6 @@ public class Main {
                                 System.out.flush();
                                 tabCount = 0;
                             } else {
-                                // Multiple programmable completion candidates logic
                                 String lcp = findLongestCommonPrefix(scriptMatches);
                                 if (lcp.length() > argv2.length()) {
                                     String completion = lcp.substring(argv2.length());
@@ -509,7 +509,6 @@ public class Main {
                         outStream.println("complete: " + targetCmd + ": no completion specification");
                     }
                 } else if (tokens.size() > 2 && tokens.get(1).equals("-r")) {
-                    // Unregister option handling
                     String targetCmd = tokens.get(2);
                     completionSpecs.remove(targetCmd);
                 } else if (tokens.size() > 3 && tokens.get(1).equals("-C")) {
@@ -517,6 +516,8 @@ public class Main {
                     String targetCmd = tokens.get(3);
                     completionSpecs.put(targetCmd, path);
                 }
+            } else if (command.equals("jobs")) {
+                // Placeholder: Empty implementation for this stage as required
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
