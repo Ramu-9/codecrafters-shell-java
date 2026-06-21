@@ -1,5 +1,4 @@
 import java.io.File;
-import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,8 +8,10 @@ import java.util.Map;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs", "fg", "history");
-    
+    private static final List<String> BUILTINS = Arrays.asList(
+            "exit", "echo", "type", "pwd", "cd", "complete", "jobs", "fg", "history"
+    );
+
     private static final Map<String, String> completionSpecs = new HashMap<>();
     private static final List<Job> activeJobs = new ArrayList<>();
     private static final List<String> historyList = new ArrayList<>();
@@ -18,8 +19,8 @@ public class Main {
 
     static class Job {
         int id;
-        Process process; 
-        String command;  
+        Process process;
+        String command;
         String status;
 
         Job(int id, Process process, String command, String status) {
@@ -32,7 +33,8 @@ public class Main {
 
     public static void main(String[] args) {
         try {
-            new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo < /dev/tty").start().waitFor();
+            new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo < /dev/tty")
+                    .start().waitFor();
         } catch (Exception ignored) {}
 
         System.out.print("$ ");
@@ -62,18 +64,18 @@ public class Main {
                 if (code == '\r' || code == '\n') {
                     System.out.print("\n");
                     System.out.flush();
-                    
+
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
                     historyIndex = -1; // Reset history navigation
-                    
+
                     if (!inputLine.trim().isEmpty()) {
                         historyList.add(inputLine.trim());
                     }
-                    
+
                     processAndExecute(inputLine);
                     reapJobs(System.out, false);
-                    
+
                     System.out.print("$ ");
                     System.out.flush();
                 } else if (code == 127 || code == '\b') {
@@ -88,18 +90,20 @@ public class Main {
                     System.out.flush();
                 }
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private static void handleUpArrow(StringBuilder inputBuilder) {
         if (historyList.isEmpty()) return;
-        
+
         if (historyIndex == -1) {
             historyIndex = historyList.size() - 1;
         } else if (historyIndex > 0) {
             historyIndex--;
         }
-        
+
         clearCurrentLine(inputBuilder);
         String historyCommand = historyList.get(historyIndex);
         inputBuilder.append(historyCommand);
@@ -109,7 +113,7 @@ public class Main {
 
     private static void handleDownArrow(StringBuilder inputBuilder) {
         if (historyList.isEmpty() || historyIndex == -1) return;
-        
+
         if (historyIndex < historyList.size() - 1) {
             historyIndex++;
             clearCurrentLine(inputBuilder);
@@ -137,46 +141,45 @@ public class Main {
 
         // ---------- Pipeline handling ----------
         if (input.contains("|")) {
-            // Split by pipe symbol, discarding empty segments (should not happen)
-            String[] pipeSegments = input.split("\\|");
-            List<List<String>> commandLists = new ArrayList<>();
-            for (String seg : pipeSegments) {
-                String trimmed = seg.trim();
-                if (trimmed.isEmpty()) {
-                    System.out.println("syntax error: unexpected token `|'");
-                    return;
-                }
-                List<String> tokens = new ArrayList<>(Arrays.asList(trimmed.split("\\s+")));
-                commandLists.add(tokens);
-            }
-            
-            // Build ProcessBuilder list
-            List<ProcessBuilder> pbs = new ArrayList<>();
-            for (List<String> cmdTokens : commandLists) {
-                ProcessBuilder pb = new ProcessBuilder(cmdTokens);
-                pbs.add(pb);
-            }
-
-            // The final command's output must go to the terminal (inherit)
-            pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            
             try {
-                List<Process> processes = ProcessBuilder.startPipeline(pbs);
-                // Wait for the last process to finish
-                processes.get(processes.size() - 1).waitFor();
-                // Clean up remaining processes
-                for (int i = 0; i < processes.size() - 1; i++) {
-                    try {
-                        processes.get(i).waitFor();
-                    } catch (InterruptedException ignored) {}
+                String[] pipeSegments = input.split("\\|");
+
+                List<ProcessBuilder> pbs = new ArrayList<>();
+
+                for (String segment : pipeSegments) {
+                    String trimmed = segment.trim();
+
+                    if (trimmed.isEmpty()) {
+                        System.out.println("syntax error: unexpected token `|'");
+                        return;
+                    }
+
+                    List<String> cmd =
+                            new ArrayList<>(Arrays.asList(trimmed.split("\\s+")));
+
+                    ProcessBuilder pb = new ProcessBuilder(cmd);
+                    pb.directory(new File(currentWorkingDirectory));
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    pbs.add(pb);
                 }
-            } catch (IOException | InterruptedException e) {
-                System.out.println("pipeline error: " + e.getMessage());
+
+                // Only the last process's output goes to the terminal
+                pbs.get(pbs.size() - 1)
+                        .redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+                List<Process> processes = ProcessBuilder.startPipeline(pbs);
+
+                // Wait for all processes to complete
+                for (Process p : processes) {
+                    p.waitFor();
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
             }
             return;
         }
         // -------------------------------------------
-        
+
         // Normal (non-pipe) command execution
         List<String> tokens = new ArrayList<>(Arrays.asList(input.split("\\s+")));
         String command = tokens.get(0);
@@ -188,6 +191,7 @@ public class Main {
             if (commandPath != null) {
                 try {
                     ProcessBuilder pb = new ProcessBuilder(tokens);
+                    pb.directory(new File(currentWorkingDirectory));
                     pb.inheritIO();
                     pb.start().waitFor();
                 } catch (Exception e) {
@@ -221,7 +225,9 @@ public class Main {
             File dir = new File(path.equals("~") ? System.getenv("HOME") : path);
             if (!dir.isAbsolute()) dir = new File(currentWorkingDirectory, path);
             if (dir.exists() && dir.isDirectory()) {
-                try { currentWorkingDirectory = dir.getCanonicalPath(); } catch (Exception ignored) {}
+                try {
+                    currentWorkingDirectory = dir.getCanonicalPath();
+                } catch (Exception ignored) {}
             } else {
                 err.println("cd: " + path + ": No such file or directory");
             }
@@ -250,6 +256,6 @@ public class Main {
         }
         return null;
     }
-    
+
     private static void reapJobs(PrintStream out, boolean show) {}
 }
