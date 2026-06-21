@@ -138,24 +138,41 @@ public class Main {
         inputBuilder.setLength(0);
     }
 
-    // Returns the most recently added job (current job)
+    // ------------------------------------------------
+    //  Job marker helpers
+    // ------------------------------------------------
     private static Job getCurrentJob() {
         if (activeJobs.isEmpty()) return null;
-        return activeJobs.get(activeJobs.size() - 1);
+        return activeJobs.get(activeJobs.size() - 1);    // most recent
     }
 
+    private static Job getPreviousJob() {
+        if (activeJobs.size() < 2) return null;
+        return activeJobs.get(activeJobs.size() - 2);    // second most recent
+    }
+
+    // Bash-like marker: '+' for current, '-' for previous, space for older
+    private static String markerFor(Job job, Job currentJob, Job previousJob) {
+        if (job == currentJob) return "+";
+        if (job == previousJob) return "-";
+        return " ";   // single space preserves column alignment
+    }
+
+    // Reaps finished background jobs, prints "Done" message, and removes them.
     private static void reapJobs(PrintStream out, boolean show) {
-        Job currentJob = getCurrentJob(); // snapshot before removal
+        Job currentJob = getCurrentJob();
+        Job previousJob = getPreviousJob();
         Iterator<Job> iterator = activeJobs.iterator();
         while (iterator.hasNext()) {
             Job job = iterator.next();
             if (!job.process.isAlive()) {
                 if (show) {
                     String cmdForDisplay = job.command;
+                    // Remove trailing " &" for the Done message
                     if (cmdForDisplay.endsWith(" &")) {
                         cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
                     }
-                    String marker = (job == currentJob) ? "+" : "-";
+                    String marker = markerFor(job, currentJob, previousJob);
                     out.println(String.format("[%d]%s  %s                 %s",
                             job.id, marker, "Done", cmdForDisplay));
                 }
@@ -164,6 +181,7 @@ public class Main {
         }
     }
 
+    // Returns the smallest positive integer not currently used by an active job.
     private static int getNextJobId() {
         Set<Integer> usedIds = new HashSet<>();
         for (Job job : activeJobs) {
@@ -207,6 +225,7 @@ public class Main {
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     pbs.add(pb);
                 }
+                // Only the last process's output goes to the terminal
                 pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 List<Process> processes = ProcessBuilder.startPipeline(pbs);
                 if (background) {
@@ -226,7 +245,7 @@ public class Main {
         }
         // -------------------------------------------
 
-        // Normal command
+        // Normal command execution
         List<String> tokens = new ArrayList<>(Arrays.asList(execCommand.split("\\s+")));
         String command = tokens.get(0);
 
@@ -250,6 +269,7 @@ public class Main {
                         activeJobs.add(new Job(jobId, process, originalInput, "Running"));
                     } else {
                         pb.start().waitFor();
+                        // After foreground command finishes, reap any finished background jobs too
                         reapJobs(System.out, true);
                     }
                 } catch (Exception e) {
@@ -306,8 +326,9 @@ public class Main {
             System.exit(0);
         } else if (command.equals("jobs")) {
             Job currentJob = getCurrentJob();
+            Job previousJob = getPreviousJob();
             for (Job job : activeJobs) {
-                String marker = (job == currentJob) ? "+" : "-";
+                String marker = markerFor(job, currentJob, previousJob);
                 out.println(String.format("[%d]%s  %s                 %s",
                         job.id, marker, job.status, job.command));
             }
