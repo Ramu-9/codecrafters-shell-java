@@ -24,7 +24,7 @@ public class Main {
     static class Job {
         int id;
         Process process; // Store process object to dynamically check lifecycle state
-        String command;
+        String command;  // Stored without the trailing '&' descriptor
         String status;
 
         Job(int id, Process process, String command, String status) {
@@ -542,7 +542,6 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                // Dynamically evaluate markers (+, -, or space) depending on item offsets
                 List<Job> finishedJobs = new ArrayList<>();
                 for (int i = 0; i < activeJobs.size(); i++) {
                     Job job = activeJobs.get(i);
@@ -557,7 +556,14 @@ public class Main {
                         marker = "-";
                     }
 
-                    outStream.println("[" + job.id + "]" + marker + "  " + String.format("%-24s", job.status) + job.command);
+                    // Append ' &' descriptor to the string layout only if the task is still running
+                    String cmdToShow = job.command;
+                    if (job.status.equals("Running")) {
+                        cmdToShow += " &";
+                    }
+
+                    // Fixed: Always use exactly 17 spaces after status name per spec layout
+                    outStream.println("[" + job.id + "]" + marker + "  " + job.status + "                 " + cmdToShow);
                     
                     if (job.status.equals("Done")) {
                         finishedJobs.add(job);
@@ -668,8 +674,14 @@ public class Main {
                         Process process = pb.start();
                         
                         if (isBackground) {
-                            // Register the active job containing the live process reference
-                            Job job = new Job(nextJobId++, process, inputLine.trim(), "Running");
+                            // Robustly look up the final position of the active background indicator operator
+                            String cleanJobCmd = inputLine.trim();
+                            int lastAmp = cleanJobCmd.lastIndexOf('&');
+                            if (lastAmp != -1) {
+                                cleanJobCmd = cleanJobCmd.substring(0, lastAmp).trim();
+                            }
+
+                            Job job = new Job(nextJobId++, process, cleanJobCmd, "Running");
                             activeJobs.add(job);
                             
                             System.out.println("[" + job.id + "] " + process.pid());
