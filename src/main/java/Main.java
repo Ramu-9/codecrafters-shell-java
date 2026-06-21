@@ -23,13 +23,13 @@ public class Main {
 
     static class Job {
         int id;
-        long pid;
+        Process process; // Store process object to dynamically check lifecycle state
         String command;
         String status;
 
-        Job(int id, long pid, String command, String status) {
+        Job(int id, Process process, String command, String status) {
             this.id = id;
-            this.pid = pid;
+            this.process = process;
             this.command = command;
             this.status = status;
         }
@@ -542,10 +542,20 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                // Fixed layout formatting strictly matching the test assertion standard: [1]+  
+                // Check background process streams and transition statuses dynamically
+                List<Job> finishedJobs = new ArrayList<>();
                 for (Job job : activeJobs) {
+                    if (job.status.equals("Running") && !job.process.isAlive()) {
+                        job.status = "Done";
+                    }
                     outStream.println("[" + job.id + "]+  " + String.format("%-24s", job.status) + job.command);
+                    
+                    if (job.status.equals("Done")) {
+                        finishedJobs.add(job);
+                    }
                 }
+                // Evict closed jobs from active memory after being printed out once
+                activeJobs.removeAll(finishedJobs);
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
@@ -650,8 +660,8 @@ public class Main {
                         Process process = pb.start();
                         
                         if (isBackground) {
-                            // Register the active job state parameters
-                            Job job = new Job(nextJobId++, process.pid(), inputLine.trim(), "Running");
+                            // Register the active job containing the live process reference
+                            Job job = new Job(nextJobId++, process, inputLine.trim(), "Running");
                             activeJobs.add(job);
                             
                             System.out.println("[" + job.id + "] " + process.pid());
