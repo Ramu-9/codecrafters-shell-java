@@ -542,19 +542,27 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                // Check background process streams and transition statuses dynamically
+                // Dynamically evaluate markers (+, -, or space) depending on item offsets
                 List<Job> finishedJobs = new ArrayList<>();
-                for (Job job : activeJobs) {
+                for (int i = 0; i < activeJobs.size(); i++) {
+                    Job job = activeJobs.get(i);
                     if (job.status.equals("Running") && !job.process.isAlive()) {
                         job.status = "Done";
                     }
-                    outStream.println("[" + job.id + "]+  " + String.format("%-24s", job.status) + job.command);
+
+                    String marker = " ";
+                    if (i == activeJobs.size() - 1) {
+                        marker = "+";
+                    } else if (i == activeJobs.size() - 2) {
+                        marker = "-";
+                    }
+
+                    outStream.println("[" + job.id + "]" + marker + "  " + String.format("%-24s", job.status) + job.command);
                     
                     if (job.status.equals("Done")) {
                         finishedJobs.add(job);
                     }
                 }
-                // Evict closed jobs from active memory after being printed out once
                 activeJobs.removeAll(finishedJobs);
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
