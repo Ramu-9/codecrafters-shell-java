@@ -1,5 +1,4 @@
 import java.io.File;
-import java.io.InputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,7 +107,6 @@ public class Main {
             stages.add(Arrays.asList(segment.trim().split("\\s+")));
         }
 
-        InputStream currentIn = null;
         for (int i = 0; i < stages.size(); i++) {
             List<String> tokens = stages.get(i);
             String cmd = tokens.get(0);
@@ -156,6 +154,16 @@ public class Main {
                 try { currentWorkingDirectory = dir.getCanonicalPath(); } catch (Exception ignored) {}
             } else {
                 err.println("cd: " + path + ": No such file or directory");
+            }
+        } else if (cmd.equals("type")) {
+            if (tokens.size() > 1) {
+                String target = tokens.get(1);
+                if (BUILTINS.contains(target)) out.println(target + " is a shell builtin");
+                else {
+                    String path = getPath(target);
+                    if (path != null) out.println(target + " is " + path);
+                    else out.println(target + ": not found");
+                }
             }
         }
     }
