@@ -19,7 +19,6 @@ public class Main {
 
     // Static structures to keep track of background jobs
     private static final List<Job> activeJobs = new ArrayList<>();
-    private static int nextJobId = 1;
 
     static class Job {
         int id;
@@ -406,7 +405,7 @@ public class Main {
     }
 
     private static void reapJobs(PrintStream outStream, boolean showAllBuiltin) {
-        // First, check status of all running jobs and flag finished ones
+        // Check status of all running jobs and flag finished ones
         for (Job job : activeJobs) {
             if (job.status.equals("Running") && !job.process.isAlive()) {
                 job.status = "Done";
@@ -417,7 +416,7 @@ public class Main {
         for (int i = 0; i < activeJobs.size(); i++) {
             Job job = activeJobs.get(i);
 
-            // Compute index markers (+ or -) before modifying the elements structure
+            // Compute index markers (+ or -) before modifying the structure
             String marker = " ";
             if (i == activeJobs.size() - 1) {
                 marker = "+";
@@ -726,13 +725,25 @@ public class Main {
                         Process process = pb.start();
                         
                         if (isBackground) {
+                            // Compute recycled job number index dynamically
+                            int jobId = 1;
+                            if (!activeJobs.isEmpty()) {
+                                int maxId = 0;
+                                for (Job j : activeJobs) {
+                                    if (j.id > maxId) {
+                                        maxId = j.id;
+                                    }
+                                }
+                                jobId = maxId + 1;
+                            }
+
                             String cleanJobCmd = inputLine.trim();
                             int lastAmp = cleanJobCmd.lastIndexOf('&');
                             if (lastAmp != -1) {
                                 cleanJobCmd = cleanJobCmd.substring(0, lastAmp).trim();
                             }
 
-                            Job job = new Job(nextJobId++, process, cleanJobCmd, "Running");
+                            Job job = new Job(jobId, process, cleanJobCmd, "Running");
                             activeJobs.add(job);
                             
                             System.out.println("[" + job.id + "] " + process.pid());
