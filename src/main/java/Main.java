@@ -12,7 +12,7 @@ import java.util.Map;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
-    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs");
+    private static final List<String> BUILTINS = Arrays.asList("exit", "echo", "type", "pwd", "cd", "complete", "jobs", "fg");
     
     // Static map to store registered completion specifications (command -> completerPath)
     private static final Map<String, String> completionSpecs = new HashMap<>();
@@ -549,6 +549,7 @@ public class Main {
                         job.status = "Done";
                     }
 
+                    // Dynamically calculate markers based on remaining active background array offsets
                     String marker = " ";
                     if (i == activeJobs.size() - 1) {
                         marker = "+";
@@ -556,13 +557,12 @@ public class Main {
                         marker = "-";
                     }
 
-                    // Append ' &' descriptor to the string layout only if the task is still running
                     String cmdToShow = job.command;
                     if (job.status.equals("Running")) {
                         cmdToShow += " &";
                     }
 
-                    // Fixed: Always use exactly 17 spaces after status name per spec layout
+                    // Always format with exactly 17 spaces following status text per spec standard layout
                     outStream.println("[" + job.id + "]" + marker + "  " + job.status + "                 " + cmdToShow);
                     
                     if (job.status.equals("Done")) {
@@ -570,6 +570,40 @@ public class Main {
                     }
                 }
                 activeJobs.removeAll(finishedJobs);
+            } else if (command.equals("fg")) {
+                Job targetJob = null;
+                if (tokens.size() > 1) {
+                    String arg = tokens.get(1);
+                    int targetId = -1;
+                    try {
+                        if (arg.startsWith("%")) {
+                            targetId = Integer.parseInt(arg.substring(1));
+                        } else {
+                            targetId = Integer.parseInt(arg);
+                        }
+                        for (Job job : activeJobs) {
+                            if (job.id == targetId) {
+                                targetJob = job;
+                                break;
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {}
+                } else {
+                    // Bring current job (+) back to foreground execution
+                    if (!activeJobs.isEmpty()) {
+                        targetJob = activeJobs.get(activeJobs.size() - 1);
+                    }
+                }
+
+                if (targetJob != null) {
+                    outStream.println(targetJob.command);
+                    try {
+                        targetJob.process.waitFor();
+                    } catch (Exception ignored) {}
+                    activeJobs.remove(targetJob);
+                } else {
+                    errStream.println("fg: no such job");
+                }
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
@@ -674,7 +708,6 @@ public class Main {
                         Process process = pb.start();
                         
                         if (isBackground) {
-                            // Robustly look up the final position of the active background indicator operator
                             String cleanJobCmd = inputLine.trim();
                             int lastAmp = cleanJobCmd.lastIndexOf('&');
                             if (lastAmp != -1) {
