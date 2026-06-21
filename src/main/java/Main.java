@@ -3,8 +3,11 @@ import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class Main {
     private static String currentWorkingDirectory = System.getProperty("user.dir");
@@ -16,6 +19,7 @@ public class Main {
     private static final List<Job> activeJobs = new ArrayList<>();
     private static final List<String> historyList = new ArrayList<>();
     private static int historyIndex = -1;
+    private static int nextJobId = 1; // for recycling, we'll compute dynamically later
 
     static class Job {
         int id;
@@ -135,9 +139,48 @@ public class Main {
         inputBuilder.setLength(0);
     }
 
+    // Reaps finished background jobs and removes them from activeJobs,
+    // optionally printing a message.  Also recalculates nextJobId if needed.
+    private static void reapJobs(PrintStream out, boolean show) {
+        Iterator<Job> iterator = activeJobs.iterator();
+        while (iterator.hasNext()) {
+            Job job = iterator.next();
+            if (!job.process.isAlive()) {
+                if (show) {
+                    out.println("[" + job.id + "]+ Done               " + job.command);
+                }
+                iterator.remove();
+            }
+        }
+    }
+
+    // Returns the smallest positive integer not currently used by an active job.
+    private static int getNextJobId() {
+        Set<Integer> usedIds = new HashSet<>();
+        for (Job job : activeJobs) {
+            usedIds.add(job.id);
+        }
+        int id = 1;
+        while (usedIds.contains(id)) {
+            id++;
+        }
+        return id;
+    }
+
     private static void processAndExecute(String inputLine) {
         String input = inputLine.trim();
         if (input.isEmpty()) return;
+
+        // Check for background execution
+        boolean background = false;
+        if (input.endsWith("&")) {
+            background = true;
+            input = input.substring(0, input.length() - 1).trim();
+            if (input.isEmpty()) {
+                System.out.println("syntax error: unexpected token `&'");
+                return;
+            }
+        }
 
         // ---------- Pipeline handling ----------
         if (input.contains("|")) {
@@ -154,7 +197,6 @@ public class Main {
                         return;
                     }
 
-                    // Use shell to interpret the command (handles arguments correctly)
                     ProcessBuilder pb =
                             new ProcessBuilder("/bin/sh", "-c", trimmed);
 
@@ -163,15 +205,23 @@ public class Main {
                     pbs.add(pb);
                 }
 
-                // Only the last process's output goes to the terminal
+                // Only the last process's output goes to the terminal (even in background)
                 pbs.get(pbs.size() - 1)
                         .redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
                 List<Process> processes = ProcessBuilder.startPipeline(pbs);
 
-                // Wait for all processes to complete
-                for (Process p : processes) {
-                    p.waitFor();
+                if (background) {
+                    int jobId = getNextJobId();
+                    Process firstProcess = processes.get(0);
+                    System.out.println("[" + jobId + "] " + firstProcess.pid());
+                    activeJobs.add(new Job(jobId, firstProcess, inputLine, "Running"));
+                    // Do not wait for processes; they run in background
+                } else {
+                    // Foreground: wait for all to finish
+                    for (Process p : processes) {
+                        p.waitFor();
+                    }
                 }
             } catch (Exception e) {
                 e.printStackTrace();
@@ -185,7 +235,12 @@ public class Main {
         String command = tokens.get(0);
 
         if (BUILTINS.contains(command)) {
-            executeBuiltin(tokens, System.out, System.err);
+            // Builtins are executed in foreground only
+            if (background) {
+                System.out.println("cannot run builtin command in background: " + command);
+            } else {
+                executeBuiltin(tokens, System.out, System.err);
+            }
         } else {
             String commandPath = getPath(command);
             if (commandPath != null) {
@@ -193,7 +248,14 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(tokens);
                     pb.directory(new File(currentWorkingDirectory));
                     pb.inheritIO();
-                    pb.start().waitFor();
+                    if (background) {
+                        Process process = pb.start();
+                        int jobId = getNextJobId();
+                        System.out.println("[" + jobId + "] " + process.pid());
+                        activeJobs.add(new Job(jobId, process, inputLine, "Running"));
+                    } else {
+                        pb.start().waitFor();
+                    }
                 } catch (Exception e) {
                     System.out.println(command + ": command not found");
                 }
@@ -244,6 +306,48 @@ public class Main {
                     out.println(target + ": not found");
                 }
             }
+        } else if (command.equals("exit")) {
+            // The exit builtin is not handled in previous stages, but may appear
+            System.exit(0);
+        } else if (command.equals("jobs")) {
+            for (Job job : activeJobs) {
+                out.println("[" + job.id + "] " + job.status + "   " + job.command);
+            }
+        } else if (command.equals("fg")) {
+            // fg implementation: bring a background job to foreground
+            if (tokens.size() < 2) {
+                err.println("fg: usage: fg %<jobid>");
+                return;
+            }
+            String arg = tokens.get(1);
+            if (!arg.startsWith("%")) {
+                err.println("fg: expected %<jobid>");
+                return;
+            }
+            int id;
+            try {
+                id = Integer.parseInt(arg.substring(1));
+            } catch (NumberFormatException e) {
+                err.println("fg: invalid job id");
+                return;
+            }
+            Job targetJob = null;
+            for (Job job : activeJobs) {
+                if (job.id == id) {
+                    targetJob = job;
+                    break;
+                }
+            }
+            if (targetJob == null) {
+                err.println("fg: %" + id + ": no such job");
+                return;
+            }
+            try {
+                targetJob.process.waitFor();
+                activeJobs.remove(targetJob);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
@@ -256,6 +360,4 @@ public class Main {
         }
         return null;
     }
-
-    private static void reapJobs(PrintStream out, boolean show) {}
 }
