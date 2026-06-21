@@ -154,10 +154,10 @@ public class Main {
                         return;
                     }
 
-                    List<String> cmd =
-                            new ArrayList<>(Arrays.asList(trimmed.split("\\s+")));
+                    // Use shell to interpret the command (handles arguments correctly)
+                    ProcessBuilder pb =
+                            new ProcessBuilder("/bin/sh", "-c", trimmed);
 
-                    ProcessBuilder pb = new ProcessBuilder(cmd);
                     pb.directory(new File(currentWorkingDirectory));
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     pbs.add(pb);
