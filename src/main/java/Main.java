@@ -70,15 +70,13 @@ public class Main {
 
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
-                    historyIndex = -1; // Reset history navigation
+                    historyIndex = -1;
 
                     if (!inputLine.trim().isEmpty()) {
                         historyList.add(inputLine.trim());
                     }
 
                     processAndExecute(inputLine);
-
-                    // Check and announce finished background jobs before prompt
                     reapJobs(System.out, true);
 
                     System.out.print("$ ");
@@ -140,19 +138,24 @@ public class Main {
         inputBuilder.setLength(0);
     }
 
-    // Reaps finished background jobs, prints "Done" message (without trailing &), and removes them.
+    // Returns the most recently added job (current job)
+    private static Job getCurrentJob() {
+        if (activeJobs.isEmpty()) return null;
+        return activeJobs.get(activeJobs.size() - 1);
+    }
+
     private static void reapJobs(PrintStream out, boolean show) {
+        Job currentJob = getCurrentJob(); // snapshot before removal
         Iterator<Job> iterator = activeJobs.iterator();
         while (iterator.hasNext()) {
             Job job = iterator.next();
             if (!job.process.isAlive()) {
                 if (show) {
                     String cmdForDisplay = job.command;
-                    // Remove trailing " &" if present for the Done message
                     if (cmdForDisplay.endsWith(" &")) {
                         cmdForDisplay = cmdForDisplay.substring(0, cmdForDisplay.length() - 2);
                     }
-                    String marker = (job.id == 1) ? "-" : "+";
+                    String marker = (job == currentJob) ? "+" : "-";
                     out.println(String.format("[%d]%s  %s                 %s",
                             job.id, marker, "Done", cmdForDisplay));
                 }
@@ -161,7 +164,6 @@ public class Main {
         }
     }
 
-    // Returns the smallest positive integer not currently used by an active job.
     private static int getNextJobId() {
         Set<Integer> usedIds = new HashSet<>();
         for (Job job : activeJobs) {
@@ -175,13 +177,11 @@ public class Main {
     }
 
     private static void processAndExecute(String inputLine) {
-        // Save original input line (with trailing & if present) for job display
         String originalInput = inputLine.trim();
         if (originalInput.isEmpty()) return;
 
-        // Check for background execution
         boolean background = false;
-        String execCommand = originalInput;  // command to execute (without &)
+        String execCommand = originalInput;
         if (originalInput.endsWith("&")) {
             background = true;
             execCommand = originalInput.substring(0, originalInput.length() - 1).trim();
@@ -195,38 +195,26 @@ public class Main {
         if (execCommand.contains("|")) {
             try {
                 String[] pipeSegments = execCommand.split("\\|");
-
                 List<ProcessBuilder> pbs = new ArrayList<>();
-
                 for (String segment : pipeSegments) {
                     String trimmed = segment.trim();
-
                     if (trimmed.isEmpty()) {
                         System.out.println("syntax error: unexpected token `|'");
                         return;
                     }
-
-                    ProcessBuilder pb =
-                            new ProcessBuilder("/bin/sh", "-c", trimmed);
-
+                    ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c", trimmed);
                     pb.directory(new File(currentWorkingDirectory));
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     pbs.add(pb);
                 }
-
-                // Only the last process's output goes to the terminal
-                pbs.get(pbs.size() - 1)
-                        .redirectOutput(ProcessBuilder.Redirect.INHERIT);
-
+                pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 List<Process> processes = ProcessBuilder.startPipeline(pbs);
-
                 if (background) {
                     int jobId = getNextJobId();
                     Process firstProcess = processes.get(0);
                     System.out.println("[" + jobId + "] " + firstProcess.pid());
                     activeJobs.add(new Job(jobId, firstProcess, originalInput, "Running"));
                 } else {
-                    // Foreground: wait for all to finish
                     for (Process p : processes) {
                         p.waitFor();
                     }
@@ -238,7 +226,7 @@ public class Main {
         }
         // -------------------------------------------
 
-        // Normal (non-pipe) command execution
+        // Normal command
         List<String> tokens = new ArrayList<>(Arrays.asList(execCommand.split("\\s+")));
         String command = tokens.get(0);
 
@@ -262,7 +250,6 @@ public class Main {
                         activeJobs.add(new Job(jobId, process, originalInput, "Running"));
                     } else {
                         pb.start().waitFor();
-                        // After foreground command finishes, reap any finished background jobs too
                         reapJobs(System.out, true);
                     }
                 } catch (Exception e) {
@@ -318,8 +305,9 @@ public class Main {
         } else if (command.equals("exit")) {
             System.exit(0);
         } else if (command.equals("jobs")) {
+            Job currentJob = getCurrentJob();
             for (Job job : activeJobs) {
-                String marker = (job.id == 1) ? "-" : "+";
+                String marker = (job == currentJob) ? "+" : "-";
                 out.println(String.format("[%d]%s  %s                 %s",
                         job.id, marker, job.status, job.command));
             }
