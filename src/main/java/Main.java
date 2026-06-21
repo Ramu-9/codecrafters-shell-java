@@ -13,7 +13,6 @@ public class Main {
     private static final Map<String, String> completionSpecs = new HashMap<>();
     private static final List<Job> activeJobs = new ArrayList<>();
     private static final List<String> historyList = new ArrayList<>();
-    private static int historyIndex = -1;
 
     static class Job {
         int id;
@@ -44,33 +43,20 @@ public class Main {
                 int code = System.in.read();
                 if (code == -1) break;
 
-                // Handle Up Arrow (Escape Sequence)
-                if (code == 27) {
-                    int next1 = System.in.read();
-                    int next2 = System.in.read();
-                    if (next1 == '[' && next2 == 'A' && !historyList.isEmpty()) {
-                        historyIndex = (historyIndex == -1) ? historyList.size() - 1 : Math.max(0, historyIndex - 1);
-                        int len = inputBuilder.length();
-                        for (int i = 0; i < len; i++) System.out.print("\b \b");
-                        inputBuilder.setLength(0);
-                        inputBuilder.append(historyList.get(historyIndex));
-                        System.out.print(inputBuilder.toString());
-                        System.out.flush();
-                    }
-                    continue;
-                }
-
                 if (code == '\r' || code == '\n') {
                     System.out.print("\n");
                     System.out.flush();
+                    
                     String inputLine = inputBuilder.toString();
                     inputBuilder.setLength(0);
-                    historyIndex = -1;
                     
-                    if (!inputLine.trim().isEmpty()) historyList.add(inputLine.trim());
+                    if (!inputLine.trim().isEmpty()) {
+                        historyList.add(inputLine.trim());
+                    }
                     
                     processAndExecute(inputLine);
                     reapJobs(System.out, false);
+                    
                     System.out.print("$ ");
                     System.out.flush();
                 } else if (code == 127 || code == '\b') {
@@ -91,33 +77,56 @@ public class Main {
     private static void processAndExecute(String inputLine) {
         String input = inputLine.trim();
         if (input.isEmpty()) return;
+        
+        // Split input into tokens correctly
         List<String> tokens = new ArrayList<>(Arrays.asList(input.split("\\s+")));
         String command = tokens.get(0);
 
-        // Simple external command execution logic
-        String commandPath = getPath(command);
         if (BUILTINS.contains(command)) {
             executeBuiltin(tokens, System.out, System.err);
-        } else if (commandPath != null) {
-            try {
-                ProcessBuilder pb = new ProcessBuilder(tokens);
-                pb.inheritIO();
-                pb.start().waitFor();
-            } catch (Exception e) {
+        } else {
+            String commandPath = getPath(command);
+            if (commandPath != null) {
+                try {
+                    ProcessBuilder pb = new ProcessBuilder(tokens);
+                    pb.inheritIO();
+                    pb.start().waitFor();
+                } catch (Exception e) {
+                    System.out.println(command + ": command not found");
+                }
+            } else {
                 System.out.println(command + ": command not found");
             }
-        } else {
-            // FIX: Ensure this is printed for ALL invalid commands
-            System.out.println(command + ": command not found");
         }
     }
 
     private static void executeBuiltin(List<String> tokens, PrintStream out, PrintStream err) {
-        String cmd = tokens.get(0);
-        if (cmd.equals("echo")) out.println(String.join(" ", tokens.subList(1, tokens.size())));
-        else if (cmd.equals("pwd")) out.println(currentWorkingDirectory);
-        else if (cmd.equals("history")) {
-            for (int i = 0; i < historyList.size(); i++) out.println("  " + (i + 1) + " " + historyList.get(i));
+        String command = tokens.get(0);
+        if (command.equals("echo")) {
+            out.println(String.join(" ", tokens.subList(1, tokens.size())));
+        } else if (command.equals("pwd")) {
+            out.println(currentWorkingDirectory);
+        } else if (command.equals("history")) {
+            int limit = historyList.size();
+            if (tokens.size() > 1) {
+                try {
+                    limit = Integer.parseInt(tokens.get(1));
+                } catch (NumberFormatException ignored) {}
+            }
+            int start = Math.max(0, historyList.size() - limit);
+            for (int i = start; i < historyList.size(); i++) {
+                // FIXED: Use String.format("%5d", ...) to ensure leading spaces match expected output
+                out.println(String.format("%5d %s", (i + 1), historyList.get(i)));
+            }
+        } else if (command.equals("cd")) {
+            String path = tokens.size() > 1 ? tokens.get(1) : System.getenv("HOME");
+            File dir = new File(path.equals("~") ? System.getenv("HOME") : path);
+            if (!dir.isAbsolute()) dir = new File(currentWorkingDirectory, path);
+            if (dir.exists() && dir.isDirectory()) {
+                try { currentWorkingDirectory = dir.getCanonicalPath(); } catch (Exception ignored) {}
+            } else {
+                err.println("cd: " + path + ": No such file or directory");
+            }
         }
     }
 
@@ -131,5 +140,5 @@ public class Main {
         return null;
     }
     
-    private static void reapJobs(PrintStream out, boolean show) {} // Keep your existing job logic
+    private static void reapJobs(PrintStream out, boolean show) {}
 }
