@@ -19,7 +19,6 @@ public class Main {
     private static final List<Job> activeJobs = new ArrayList<>();
     private static final List<String> historyList = new ArrayList<>();
     private static int historyIndex = -1;
-    private static int nextJobId = 1; // for recycling, we'll compute dynamically later
 
     static class Job {
         int id;
@@ -78,7 +77,9 @@ public class Main {
                     }
 
                     processAndExecute(inputLine);
-                    reapJobs(System.out, false);
+
+                    // Check and announce finished background jobs before prompt
+                    reapJobs(System.out, true);
 
                     System.out.print("$ ");
                     System.out.flush();
@@ -139,15 +140,14 @@ public class Main {
         inputBuilder.setLength(0);
     }
 
-    // Reaps finished background jobs and removes them from activeJobs,
-    // optionally printing a message.  Also recalculates nextJobId if needed.
+    // Reaps finished background jobs, prints "Done" message, and removes them.
     private static void reapJobs(PrintStream out, boolean show) {
         Iterator<Job> iterator = activeJobs.iterator();
         while (iterator.hasNext()) {
             Job job = iterator.next();
             if (!job.process.isAlive()) {
                 if (show) {
-                    out.println("[" + job.id + "]+ Done               " + job.command);
+                    out.println("[" + job.id + "]+  Done                 " + job.command);
                 }
                 iterator.remove();
             }
@@ -216,7 +216,6 @@ public class Main {
                     Process firstProcess = processes.get(0);
                     System.out.println("[" + jobId + "] " + firstProcess.pid());
                     activeJobs.add(new Job(jobId, firstProcess, inputLine, "Running"));
-                    // Do not wait for processes; they run in background
                 } else {
                     // Foreground: wait for all to finish
                     for (Process p : processes) {
@@ -235,7 +234,6 @@ public class Main {
         String command = tokens.get(0);
 
         if (BUILTINS.contains(command)) {
-            // Builtins are executed in foreground only
             if (background) {
                 System.out.println("cannot run builtin command in background: " + command);
             } else {
@@ -255,6 +253,8 @@ public class Main {
                         activeJobs.add(new Job(jobId, process, inputLine, "Running"));
                     } else {
                         pb.start().waitFor();
+                        // After foreground command finishes, reap any finished background jobs too
+                        reapJobs(System.out, true);
                     }
                 } catch (Exception e) {
                     System.out.println(command + ": command not found");
@@ -307,14 +307,12 @@ public class Main {
                 }
             }
         } else if (command.equals("exit")) {
-            // The exit builtin is not handled in previous stages, but may appear
             System.exit(0);
         } else if (command.equals("jobs")) {
             for (Job job : activeJobs) {
                 out.println("[" + job.id + "] " + job.status + "   " + job.command);
             }
         } else if (command.equals("fg")) {
-            // fg implementation: bring a background job to foreground
             if (tokens.size() < 2) {
                 err.println("fg: usage: fg %<jobid>");
                 return;
