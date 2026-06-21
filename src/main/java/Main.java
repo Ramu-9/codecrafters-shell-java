@@ -1,4 +1,4 @@
-import java.io.BufferedReader;
+    import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
@@ -16,6 +16,24 @@ public class Main {
     
     // Static map to store registered completion specifications (command -> completerPath)
     private static final Map<String, String> completionSpecs = new HashMap<>();
+
+    // Static structures to keep track of background jobs
+    private static final List<Job> activeJobs = new ArrayList<>();
+    private static int nextJobId = 1;
+
+    static class Job {
+        int id;
+        long pid;
+        String command;
+        String status;
+
+        Job(int id, long pid, String command, String status) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+        }
+    }
 
     public static void main(String[] args) {
         // Force the terminal driver into non-canonical, non-echoing (raw) mode 
@@ -388,7 +406,7 @@ public class Main {
         List<String> tokens = parseArguments(input);
         if (tokens.isEmpty()) return;
 
-        // 1. Detect and Extract Background Execution Token (&)
+        // Detect and Extract Background Execution Token (&)
         boolean isBackground = false;
         if (tokens.get(tokens.size() - 1).equals("&")) {
             isBackground = true;
@@ -524,7 +542,10 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                // Placeholder for background jobs extension tracking
+                // Lists background jobs using the exact specified alignment format
+                for (Job job : activeJobs) {
+                    outStream.println("[ " + job.id + " ] +  " + String.format("%-24s", job.status) + job.command);
+                }
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
                     String targetCmd = tokens.get(1);
@@ -628,9 +649,13 @@ public class Main {
                         
                         Process process = pb.start();
                         
-                        // Background Job execution condition layout
                         if (isBackground) {
-                            System.out.println("[1] " + process.pid());
+                            // Register the active job state parameters
+                            Job job = new Job(nextJobId++, process.pid(), inputLine.trim(), "Running");
+                            activeJobs.add(job);
+                            
+                            System.out.println("[" + job.id + "] " + process.pid());
+                            System.out.flush();
                         } else {
                             process.waitFor();
                         }
