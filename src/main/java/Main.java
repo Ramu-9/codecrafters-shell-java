@@ -1,4 +1,4 @@
-    import java.io.BufferedReader;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
@@ -542,9 +542,9 @@ public class Main {
                     completionSpecs.put(targetCmd, path);
                 }
             } else if (command.equals("jobs")) {
-                // Lists background jobs using the exact specified alignment format
+                // Fixed layout formatting strictly matching the test assertion standard: [1]+  
                 for (Job job : activeJobs) {
-                    outStream.println("[ " + job.id + " ] +  " + String.format("%-24s", job.status) + job.command);
+                    outStream.println("[" + job.id + "]+  " + String.format("%-24s", job.status) + job.command);
                 }
             } else if (command.equals("type")) {
                 if (tokens.size() > 1) {
